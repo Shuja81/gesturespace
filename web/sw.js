@@ -1,6 +1,6 @@
 // Offline support: the app shell and the hand model are cached after the first visit.
-const CACHE = 'gestures-v4';
-const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'js/app.js', 'js/gestures.js', 'js/model.js', 'js/synthetic.js', 'js/tracker.js', 'js/tutorial.js', 'js/view3d.js', 'js/viewer.js', 'js/viewer-core.js',
+const CACHE = 'gestures-v6';
+const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'js/app.js', 'js/gestures.js', 'js/model.js', 'js/synthetic.js', 'js/tracker.js', 'js/tutorial.js', 'js/view3d.js', 'js/viewer.js', 'js/accuracy.js', 'js/viewer-core.js',
   'vendor/three/three.module.js', 'vendor/mediapipe/vision_bundle.mjs', 'vendor/mediapipe/vision_wasm_internal.js', 'vendor/mediapipe/vision_wasm_internal.wasm', 'models/hand_landmarker.task'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

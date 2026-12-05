@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0
+
+- New: **gesture accuracy test** (web: Settings, or the command palette). Practice phase, then scored tries in random order; results show accuracy with 95% Wilson intervals, class-balanced accuracy, per-gesture bars, a confusion matrix, a Borg CR10 effort rating and a CSV export. `evaluation/analyse_accuracy.py` summarises the CSVs
+- New: choose the smoothing method (adaptive one-euro filter or a moving average of the last N frames) in the web app and in the Python engine; adjustable pinch sensitivity; larger-cursor option
+- New: calibration also records the user's resting wrist angle
+- New: camera-on indicator (nothing is uploaded or saved) and a live interaction-state chip (idle, hover, selected, dragging, released, tracking lost)
+- New: gesture guide with pictograms in the side panel
+- New: study log gains an `unintended_actions` column (cancelled drags plus tracking losses); the analysis script adds Wilson intervals for completion, bootstrap intervals for small samples and a pilot warning
+- New: desktop "Reset all settings" and "Delete this profile"; Python `delete_profile` and `filter` controls
+- Changed: visual polish pass (glass panels, hairline borders, gradient primary buttons, stage vignette); see `documentation/research/VISUAL_POLISH_RESEARCH.md`
+- Changed: evaluation protocol and consent script rewritten (counterbalancing, practice phase, separate consent for recording and storage, withdrawal)
+
 ## 1.6.0
 
 - New: **full geometric transformations** in the web 3D workspace. Select a shape and use the Transform card: translation on all three axes, rotation about X, Y and Z, uniform and per-axis scaling, reflection (flip X/Y/Z) and shear, each with exact numeric entry and plus/minus buttons

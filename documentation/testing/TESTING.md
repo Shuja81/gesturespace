@@ -6,7 +6,7 @@ Run everything with `scripts\test.ps1`.
 
 | Suite | Covers |
 |---|---|
-| `web/tests/engine.test.mjs`, `viewer.test.mjs` (71 tests, `node --test`) | Web gesture engine, filters, scene model and JSON validation, undo history, the interaction state machine, lessons, demo tour, 3D transformation matrices and picking, touchless viewer (pan, zoom, rotate, flip, pen, measure, real-unit scale) |
+| `web/tests/engine.test.mjs`, `viewer.test.mjs`, `accuracy.test.mjs` (87 tests, `node --test`) | Web gesture engine, filters, scene model and JSON validation, undo history, the interaction state machine, lessons, demo tour, 3D transformation matrices and picking, touchless viewer (pan, zoom, rotate, flip, pen, measure, real-unit scale), the gesture accuracy test (Wilson intervals, practice phase, confusion matrix, CSV), moving-average filter |
 | `tests/python/test_vision.py` | Every gesture × hand size × tilt × left/right; noise tolerance; pinch hysteresis; fist vs pinch; filters; two-hand tracking without hopping; calibration end to end; profile corruption; UDP sender and receiver; SUS maths |
 | `tests/cpp/test_core.cpp` | Protocol validation, sequence filter, real UDP loopback, picking, bounds, undo/redo, JSON round trip and corrupt files, mesh extents and winding, the whole interaction state machine (drag, cancel, tracking loss, two-hand scale, rotation dead zone, activation dwell, UI blocking), record/replay determinism, usability-study logic and CSV output |
 

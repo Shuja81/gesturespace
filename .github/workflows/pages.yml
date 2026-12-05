@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs
+      - run: node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs
 
   deploy:
     needs: test

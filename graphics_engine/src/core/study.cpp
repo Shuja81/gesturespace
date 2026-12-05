@@ -134,8 +134,9 @@ void StudyMode::finishTask(bool success, const Scene&, const InteractionControll
     std::ostringstream row;
     row << participant_ << ',' << conditionName(condition_) << ',' << kTasks[task_].id << ',' << (success ? 1 : 0) << ','
         << seconds << ',' << (s.errors - base_.errors) << ',' << (s.selectionAttempts - base_.selectionAttempts) << ','
-        << (s.selectionCorrect - base_.selectionCorrect) << ',' << latency;
-    bool ok = append("tasks.csv", "participant,condition,task,success,seconds,errors,selection_attempts,selection_correct,latency_ms", row.str());
+        << (s.selectionCorrect - base_.selectionCorrect) << ',' << latency << ','
+        << ((s.cancels - base_.cancels) + (s.trackingLosses - base_.trackingLosses));  // unintended actions: cancelled drags and lost tracking
+    bool ok = append("tasks.csv", "participant,condition,task,success,seconds,errors,selection_attempts,selection_correct,latency_ms,unintended_actions", row.str());
     std::ostringstream msg;
     msg << kTasks[task_].id << (success ? " completed in " : " ended after ") << static_cast<int>(seconds * 10) / 10.0 << " s"
         << (ok ? "" : " (could not write the data file!)");

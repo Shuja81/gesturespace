@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import gesture_recognition as gr
 from calibration import Calibrator, Profile
-from gesture_smoothing import AngleFilter, DeadZone, GestureStabilizer, OneEuroFilter
+from gesture_smoothing import AngleFilter, DeadZone, GestureStabilizer, MovingAverage, OneEuroFilter
 from hand_tracking import Hand
 
 MAX_JUMP = 0.28  # furthest a hand may plausibly move between frames (image widths)
@@ -24,8 +24,7 @@ class HandSlot:
         self.classifier = gr.GestureClassifier(self.profile.thresholds())
         self.stabilizer = GestureStabilizer(frames=2, release_frames=1)
         self.dead_zone = DeadZone()
-        self.fx = OneEuroFilter(beta=20.0)
-        self.fy = OneEuroFilter(beta=20.0)
+        self.fx = self.fy = None
         self.froll = AngleFilter()
         self.fpalm = OneEuroFilter(1.0, 1.0)
         self.apply_profile(self.profile)
@@ -34,11 +33,16 @@ class HandSlot:
     def apply_profile(self, profile: Profile) -> None:
         self.profile = profile
         self.classifier.thresholds = profile.thresholds()
-        self.fx.min_cutoff = self.fy.min_cutoff = profile.min_cutoff()
+        want = MovingAverage if profile.filter == "average" else OneEuroFilter
+        if not isinstance(self.fx, want) or (want is MovingAverage and self.fx.window != profile.window):
+            self.fx, self.fy = (want(profile.window), want(profile.window)) if want is MovingAverage else (want(beta=20.0), want(beta=20.0))
+        if want is OneEuroFilter:
+            self.fx.min_cutoff = self.fy.min_cutoff = profile.min_cutoff()
 
     def clear(self) -> None:
         for f in (self.classifier, self.stabilizer, self.dead_zone, self.fx, self.fy, self.froll, self.fpalm):
-            f.reset()
+            if f is not None:
+                f.reset()
         self.last_xy: tuple[float, float] | None = None
         self.last_seen = -math.inf
         self.hand: Hand | None = None

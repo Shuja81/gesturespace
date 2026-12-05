@@ -63,6 +63,13 @@ def handle_control(msg: dict, pipe: GesturePipeline, voice: VoiceListener, deskt
     elif kind == "smoothing" and isinstance(value, (int, float)):
         pipe.profile.smoothing = min(1.0, max(0.0, float(value)))
         pipe.refresh_profile()
+    elif kind == "filter" and value in ("oneeuro", "average"):
+        pipe.profile.filter = value
+        pipe.refresh_profile()
+    elif kind == "delete_profile" and isinstance(value, str):
+        removed = Profile.delete(value)
+        pipe.set_profile(Profile(name=value))
+        pipe.status = "Profile deleted" if removed else "No saved profile to delete"
     elif kind == "hand" and value in ("Left", "Right"):
         pipe.profile.hand = value
     elif kind == "desktop":

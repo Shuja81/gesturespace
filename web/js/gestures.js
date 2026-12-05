@@ -40,6 +40,18 @@ export class AngleFilter {
   }
 }
 
+/** Plain moving average over the last N frames (the simple smoothing option; steadier but laggier than the one-euro filter). */
+export class MovingAverage {
+  constructor(window = 5) { this.window = Math.max(1, Math.round(window)); this.buf = []; }
+  reset() { this.buf = []; }
+  filter(x) {
+    if (!Number.isFinite(x)) return this.buf.length ? this.buf.reduce((a, b) => a + b, 0) / this.buf.length : 0;
+    this.buf.push(x);
+    while (this.buf.length > this.window) this.buf.shift();
+    return this.buf.reduce((a, b) => a + b, 0) / this.buf.length;
+  }
+}
+
 /** Holds the output until the input leaves a small circle. */
 export class DeadZone {
   constructor(radius = 0.0015) { this.radius = radius; this.p = null; }
@@ -68,7 +80,9 @@ export class Stabilizer {
 
 export class Profile {
   constructor(o = {}) {
-    Object.assign(this, { left: 0.18, right: 0.82, top: 0.2, bottom: 0.85, pinchEnter: 0.28, pinchExit: 0.42, neutralRoll: 0, smoothing: 0.35 }, o);
+    Object.assign(this, { left: 0.18, right: 0.82, top: 0.2, bottom: 0.85, pinchEnter: 0.28, pinchExit: 0.42, neutralRoll: 0, smoothing: 0.35, filter: 'oneeuro', window: 5 }, o);
+    if (!(this.pinchEnter > 0 && this.pinchEnter < this.pinchExit)) { this.pinchEnter = 0.28; this.pinchExit = 0.42; }
+    if (!['oneeuro', 'average'].includes(this.filter)) this.filter = 'oneeuro';
   }
   mapPoint(x, y) {
     return [clamp((x - this.left) / Math.max(this.right - this.left, 1e-3), 0, 1), clamp((y - this.top) / Math.max(this.bottom - this.top, 1e-3), 0, 1)];
@@ -124,6 +138,7 @@ class Slot {
     this.stab = new Stabilizer();
     this.dead = new DeadZone();
     this.fx = new OneEuro(1.4, 20); this.fy = new OneEuro(1.4, 20);
+    this.ax = new MovingAverage(profile.window); this.ay = new MovingAverage(profile.window);
     this.froll = new AngleFilter(); this.fpalm = new OneEuro(1, 1);
     this.apply(profile);
     this.clear();
@@ -132,16 +147,19 @@ class Slot {
     this.profile = profile;
     this.cls.th = { enter: profile.pinchEnter, exit: profile.pinchExit };
     this.fx.minCutoff = this.fy.minCutoff = profile.minCutoff;
+    const w = Math.max(1, Math.round(profile.window || 5));
+    if (this.ax.window !== w) { this.ax = new MovingAverage(w); this.ay = new MovingAverage(w); }
   }
   clear() {
-    for (const f of [this.cls, this.stab, this.dead, this.fx, this.fy, this.froll, this.fpalm]) f.reset();
+    for (const f of [this.cls, this.stab, this.dead, this.fx, this.fy, this.ax, this.ay, this.froll, this.fpalm]) f.reset();
     Object.assign(this, { lastXY: null, lastSeen: -Infinity, hand: null, feat: null, gesture: 'NONE', x: 0.5, y: 0.5, roll: 0, palm: 0 });
   }
   feed(hand, f, t) {
     this.hand = hand; this.feat = f;
     this.gesture = this.stab.update(this.cls.classify(f));
     const [u, v] = this.profile.mapPoint(f.x, f.y);
-    [this.x, this.y] = this.dead.filter(this.fx.filter(u, t), this.fy.filter(v, t));
+    const avg = this.profile.filter === 'average';
+    [this.x, this.y] = this.dead.filter(avg ? this.ax.filter(u) : this.fx.filter(u, t), avg ? this.ay.filter(v) : this.fy.filter(v, t));
     this.roll = this.froll.filter(wrapAngle(f.roll - this.profile.neutralRoll), t);
     this.palm = this.fpalm.filter(f.palm, t);
     this.lastXY = [f.x, f.y]; this.lastSeen = t;
@@ -182,6 +200,7 @@ export class GesturePipeline {
       twoHandDistance: null, secondPinch: both && other.gesture === 'PINCH',
       landmarks: [main, other].filter((s) => s.hand).map((s) => s.hand.points),
       raw: found ? main.lastXY : null,  // unmapped cursor position, used by calibration
+      rawRoll: found ? main.feat.roll : null,  // wrist angle before the neutral pose is subtracted, used by calibration
     };
     if (both) out.twoHandDistance = Math.hypot((main.lastXY[0] - other.lastXY[0]) * aspect, main.lastXY[1] - other.lastXY[1]) / aspect;
     return out;

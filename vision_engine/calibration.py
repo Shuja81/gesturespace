@@ -25,6 +25,8 @@ class Profile:
     neutral_roll: float = 0.0
     smoothing: float = 0.35  # 0 = fastest, 1 = smoothest
     hand: str = "Right"  # preferred hand when both appear together
+    filter: str = "oneeuro"  # "oneeuro" (adaptive) or "average" (moving average)
+    window: int = 5  # frames in the moving average
 
     def thresholds(self) -> PinchThresholds:
         return PinchThresholds(self.pinch_enter, self.pinch_exit)
@@ -43,6 +45,15 @@ class Profile:
         safe = re.sub(r"[^A-Za-z0-9_-]", "_", name)[:40] or "default"
         return directory / f"{safe}.json"
 
+    @classmethod
+    def delete(cls, name: str, directory: Path = PROFILE_DIR) -> bool:
+        """Remove a stored profile. Returns True if a file was deleted."""
+        try:
+            cls.path(name, directory).unlink()
+            return True
+        except OSError:
+            return False
+
     def save(self, directory: Path = PROFILE_DIR) -> Path:
         directory.mkdir(parents=True, exist_ok=True)
         path = self.path(self.name, directory)
@@ -55,6 +66,9 @@ class Profile:
             raw = json.loads(cls.path(name, directory).read_text(encoding="utf-8"))
             profile = cls(**{k: v for k, v in raw.items() if k in cls.__dataclass_fields__})
             profile.thresholds()  # validates
+            if profile.filter not in ("oneeuro", "average"):
+                profile.filter = "oneeuro"
+            profile.window = min(30, max(1, int(profile.window)))
             if profile.right - profile.left < 0.1 or profile.bottom - profile.top < 0.1:
                 raise ValueError("range too small")
             profile.name = name

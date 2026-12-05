@@ -963,6 +963,7 @@ void App::drawPanel(double now) {
         ImGui::InputText("##prof", profile_, sizeof profile_);
         ImGui::SameLine();
         if (ImGui::Button("Load profile", {-1, 0})) control({{"control", "profile"}, {"value", std::string(profile_)}});
+        if (ImGui::Button("Delete this profile", {-1, 0})) { control({{"control", "delete_profile"}, {"value", std::string(profile_)}}); toast("Profile deleted; defaults restored"); }
         if (ImGui::Checkbox("Voice commands", &voice_)) control({{"control", "voice"}, {"value", voice_}});
         if (haveMsg_ && !msg_.voice.empty() && msg_.voice != "off") ImGui::TextDisabled("Voice: %s", msg_.voice.c_str());
         ImGui::Checkbox("Show hand view", &showHandView_);
@@ -970,6 +971,15 @@ void App::drawPanel(double now) {
         if (ImGui::Button(running ? "Stop vision engine" : "Start vision engine", {-1, 0})) { if (running) stopVision(); else startVision(); }
     }
     if (ImGui::CollapsingHeader("Preferences")) {
+        if (ImGui::Button("Reset all settings", {-1, 0})) {
+            smoothing_ = 0.35f; hand_ = 1; showHandView_ = true; snap_ = sound_ = palmStart_ = menu_on_ = false;
+            dwell_ = comfort_ = simpleUi_ = autoVision_ = true;
+            std::snprintf(profile_, sizeof profile_, "default");
+            std::error_code ec; fs::remove("settings.json", ec);
+            control({{"control", "smoothing"}, {"value", smoothing_}});
+            control({{"control", "hand"}, {"value", "Right"}});
+            toast("Settings reset to defaults");
+        }
         ImGui::Checkbox("Snap to grid while dragging", &snap_);
         ImGui::Checkbox("Sound cues", &sound_);
         ImGui::Checkbox("Hold open palm to start hand control", &palmStart_);

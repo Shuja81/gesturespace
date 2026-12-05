@@ -35,7 +35,7 @@ Where it helps: following a recipe with floury hands, reading plans or manuals i
 | `js/tracker.js` | Webcam and MediaPipe HandLandmarker |
 | `js/viewer-core.js`, `js/viewer.js` | The touchless viewer: logic (tested) and drawing/export |
 | `js/app.js` | Wires everything to the interface |
-| `tests/engine.test.mjs` | `node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs` |
+| `tests/engine.test.mjs` | `node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs` |
 
 Design decisions and their sources: `documentation/research/WEB_UI_DESIGN_RESEARCH.md` and `REAL_WORLD_PROJECTS.md`.
 

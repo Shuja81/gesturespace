@@ -36,11 +36,37 @@ def ci95(values: list[float]) -> float | None:
     return t * st.stdev(values) / math.sqrt(n)
 
 
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
+    """Wilson score interval for a proportion; stays inside 0..1 and behaves at small n."""
+    if n <= 0:
+        return None
+    p, z2 = k / n, z * z
+    d = 1 + z2 / n
+    centre = (p + z2 / (2 * n)) / d
+    half = z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / d
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def bootstrap_ci(values: list[float], reps: int = 4000, seed: int = 1) -> tuple[float, float] | None:
+    """Percentile bootstrap interval of the mean. With very few values it is only a rough guide."""
+    if len(values) < 2:
+        return None
+    import random
+
+    rng = random.Random(seed)
+    means = sorted(st.mean(rng.choices(values, k=len(values))) for _ in range(reps))
+    return means[int(0.025 * reps)], means[int(0.975 * reps) - 1]
+
+
 def mean_ci(values: list[float], unit: str = "") -> str:
     if not values:
         return "no data"
     half = ci95(values)
-    return f"{st.mean(values):.2f}{unit}" + (f" ± {half:.2f}" if half is not None else " (n=1)")
+    text = f"{st.mean(values):.2f}{unit}" + (f" ± {half:.2f}" if half is not None else " (n=1)")
+    if len(values) < 10 and half is not None:  # t intervals are unreliable this small: show the bootstrap too
+        b = bootstrap_ci(values)
+        text += f" (bootstrap {b[0]:.2f} to {b[1]:.2f})"
+    return text
 
 
 def read(path: Path) -> list[dict]:
@@ -65,12 +91,17 @@ def build_report(tasks: list[dict], sus: list[dict]) -> str:
     groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for r in tasks:
         groups[(r["task"], r["condition"])].append(r)
-    out += ["## Tasks", "", "Time covers successful attempts only. ± is a 95% confidence interval of the mean.", "",
-            "| Task | Condition | Attempts | Completion | Time | Errors per attempt |", "|---|---|---|---|---|---|"]
+    out += ["## Tasks", "", "Time covers successful attempts only. ± is a 95% confidence interval of the mean; below ten values a bootstrap interval is "
+            "shown as well because the t interval is unreliable. Completion uses the Wilson interval. Unintended actions are "
+            "cancelled drags plus tracking losses.", "",
+            "| Task | Condition | Attempts | Completion (95% CI) | Time | Errors per attempt | Unintended actions |", "|---|---|---|---|---|---|---|"]
     for (task, cond), rows in sorted(groups.items()):
         won = [r for r in rows if r["success"] == "1"]
-        out.append(f"| {task} | {cond} | {len(rows)} | {100 * len(won) / len(rows):.0f}% | "
-                   f"{mean_ci([float(r['seconds']) for r in won], ' s')} | {mean_ci([float(r['errors']) for r in rows])} |")
+        w = wilson(len(won), len(rows))
+        unint = [float(r["unintended_actions"]) for r in rows if r.get("unintended_actions") not in (None, "")]
+        out.append(f"| {task} | {cond} | {len(rows)} | {100 * len(won) / len(rows):.0f}% ({100 * w[0]:.0f} to {100 * w[1]:.0f}) | "
+                   f"{mean_ci([float(r['seconds']) for r in won], ' s')} | {mean_ci([float(r['errors']) for r in rows])} | "
+                   f"{mean_ci(unint) if unint else 'not logged'} |")
 
     out += ["", "## Overall by condition", "",
             "| Condition | Completion | Selection accuracy | Response time | SUS |", "|---|---|---|---|---|"]

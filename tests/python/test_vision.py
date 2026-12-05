@@ -259,3 +259,74 @@ def test_sus_scoring():
 def test_confidence_interval():
     assert ci95([5]) is None
     assert ci95([1, 2, 3, 4, 5]) == pytest.approx(1.963, abs=0.01)
+
+
+# ---------- moving average and profile management ----------
+def test_moving_average_smooths_and_forgets():
+    from gesture_smoothing import MovingAverage
+
+    f = MovingAverage(4)
+    assert f(4.0) == 4.0 and f(8.0) == 6.0
+    for _ in range(3):
+        f(0.0)
+    assert f(0.0) == 0.0  # old values have left the window
+    assert f(float("nan")) == 0.0
+    assert MovingAverage(0).window == 1
+
+
+def test_pipeline_uses_the_chosen_filter():
+    from gesture_smoothing import MovingAverage
+
+    avg = GesturePipeline(Profile(filter="average", window=8))
+    euro = GesturePipeline(Profile())
+
+    def drive(p):
+        for i in range(20):
+            p.process([make_hand(gr.OPEN_PALM, 0.4, 0.5)], i / 30)
+        before = p.slots[0].x
+        for i in range(20, 26):
+            p.process([make_hand(gr.OPEN_PALM, 0.4 + 0.03 * (i - 19), 0.5)], i / 30)
+        return p.slots[0].x - before
+
+    assert isinstance(avg.slots[0].fx, MovingAverage)
+    assert drive(euro) > drive(avg) > 0  # the average follows, but later
+
+
+def test_profile_rejects_bad_filter_and_can_be_deleted(tmp_path):
+    p = Profile(name="ann", filter="magic", window=999)
+    path = p.save(tmp_path)
+    loaded = Profile.load("ann", tmp_path)
+    assert loaded.filter == "oneeuro" and loaded.window == 30
+    assert path.exists() and Profile.delete("ann", tmp_path) and not path.exists()
+    assert Profile.delete("ann", tmp_path) is False
+
+
+# ---------- study statistics ----------
+def test_wilson_and_bootstrap_intervals():
+    from analyse_study import bootstrap_ci, wilson
+
+    lo, hi = wilson(8, 10)
+    assert lo == pytest.approx(0.4902, abs=1e-3) and hi == pytest.approx(0.9433, abs=1e-3)
+    assert wilson(0, 0) is None and wilson(0, 5)[0] == 0 and wilson(5, 5)[1] == 1
+    lo, hi = bootstrap_ci([1.0, 2.0, 3.0, 4.0, 5.0])
+    assert 1.0 <= lo < 3.0 < hi <= 5.0 and bootstrap_ci([1.0]) is None
+
+
+def test_task_report_shows_intervals_and_unintended_actions():
+    from analyse_study import build_report
+
+    head = "participant,condition,task,success,seconds,errors,selection_attempts,selection_correct,latency_ms,unintended_actions"
+    rows = [dict(zip(head.split(","), f"P01,gesture,select,{ok},{s},0,1,1,80,{u}".split(","))) for ok, s, u in [(1, 3.0, 0), (1, 4.0, 2), (0, 9.0, 1)]]
+    text = build_report(rows, [])
+    assert "Unintended actions" in text and "Wilson" in text and "bootstrap" in text and "67% (" in text
+
+
+def test_accuracy_report_from_web_csv(tmp_path):
+    from analyse_accuracy import build_report, read_rows
+
+    f = tmp_path / "a.csv"
+    f.write_text('participant,trial,target,recognised,correct,seconds,conditions,effort_cr10\n'
+                 'P01,1,PINCH,PINCH,1,0.9,"daylight",3\nP01,2,PINCH,FIST,0,3.0,"daylight",3\nP01,3,FIST,FIST,1,0.7,"daylight",3\n', encoding="utf-8")
+    text = build_report(read_rows([f]))
+    assert "Wilson" in text and "Class-balanced" in text and "daylight" in text and "median 3.0" in text and "pilot" in text
+    assert "No data yet" in build_report([])

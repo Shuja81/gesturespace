@@ -38,6 +38,26 @@ class OneEuroFilter:
         return self._x
 
 
+class MovingAverage:
+    """Mean of the last N samples. Simpler than the one-euro filter but it lags a fast move by about N/2 frames."""
+
+    def __init__(self, window: int = 5):
+        self.window = max(1, int(window))
+        self._buf: list[float] = []
+        # A plain attribute so the pipeline can treat every filter alike.
+        self.min_cutoff = 0.0
+
+    def reset(self) -> None:
+        self._buf = []
+
+    def __call__(self, x: float, t: float = 0.0) -> float:
+        if not math.isfinite(x):
+            return self._buf[-1] if self._buf else 0.0
+        self._buf.append(x)
+        del self._buf[: -self.window]
+        return sum(self._buf) / len(self._buf)
+
+
 class AngleFilter:
     """One-euro filter for an angle. Unwraps first, so +179 to -179 degrees is a small step."""
 

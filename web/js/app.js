@@ -6,6 +6,7 @@ import { DemoDirector } from './synthetic.js';
 import { Scene, History, Controller, PALETTE, SHAPES, composeMatrix, matrixToText, TRANSFORM_DEFAULTS } from './model.js';
 import { Tutorial, LESSONS } from './tutorial.js';
 import { ViewerView } from './viewer.js';
+import { AccuracyTest, TEST_GESTURES, INSTRUCTIONS, OBSERVED, label as gestureLabel } from './accuracy.js';
 import { PEN_COLOURS } from './viewer-core.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -13,7 +14,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const params = new URLSearchParams(location.search);
 
 // ---------------------------------------------------------------- settings
-const DEFAULTS = { smoothing: 0.35, dwellOn: true, dwell: 1.0, mirror: true, pip: true, snap: false, keys: true, contrast: false, camera: '', seen: false, tutorialDone: false, profile: null };
+const DEFAULTS = { smoothing: 0.35, dwellOn: true, dwell: 1.0, mirror: true, pip: true, snap: false, keys: true, contrast: false, camera: '', seen: false, tutorialDone: false, profile: null, filterMode: 'oneeuro', pinch: 0.28, bigCursor: false };
 const store = {
   load() { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('gs.settings') || '{}') }; } catch { return { ...DEFAULTS }; } },
   save() { try { localStorage.setItem('gs.settings', JSON.stringify(settings)); } catch { /* private mode */ } },
@@ -23,7 +24,7 @@ const settings = store.load();
 // ---------------------------------------------------------------- core objects
 const scene = new Scene(), history = new History();
 const view = new View3D($('#gl'));
-const profile = new Profile({ ...(settings.profile || {}), smoothing: settings.smoothing });
+const profile = new Profile({ ...(settings.profile || {}), smoothing: settings.smoothing, filter: settings.filterMode, pinchEnter: settings.pinch, pinchExit: settings.pinch + 0.14 });
 const pipeline = new GesturePipeline(profile);
 const tracker = new Tracker($('#video'));
 const demo = new DemoDirector(undefined, profile);
@@ -199,18 +200,19 @@ let calib = null;
 function startCalibration() {
   if (mode === 'mouse') return toast('Turn on the camera first');
   $('#dlg-settings').close();
-  calib = { t0: performance.now(), xs: [], ys: [] };
+  calib = { t0: performance.now(), xs: [], ys: [], rolls: [] };
   toast('Calibration: sweep your open hand slowly to all four corners');
 }
 function finishCalibration() {
-  const { xs, ys } = calib; calib = null; setNotice('');
+  const { xs, ys, rolls } = calib; calib = null; setNotice('');
   if (xs.length < 30) return toast('I could not see your hand. Try again in better light');
   const q = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(p * (a.length - 1))];
   const l = q(xs, 0.03), r = q(xs, 0.97), t = q(ys, 0.03), b = q(ys, 0.97);
   if (r - l < 0.2 || b - t < 0.2) return toast('Your reach looked very small. Move your hand more and try again');
-  Object.assign(profile, { left: l, right: r, top: t, bottom: b });
-  settings.profile = { left: l, right: r, top: t, bottom: b }; store.save(); pipeline.refresh();
-  toast('Calibrated to your reach');
+  const neutral = [...rolls].sort((x, y) => x - y)[Math.floor(rolls.length / 2)] ?? 0;  // the user's relaxed wrist angle
+  Object.assign(profile, { left: l, right: r, top: t, bottom: b, neutralRoll: neutral });
+  settings.profile = { left: l, right: r, top: t, bottom: b, neutralRoll: neutral }; store.save(); pipeline.refresh();
+  toast('Calibrated to your reach and resting wrist angle');
 }
 
 // ---------------------------------------------------------------- lessons
@@ -251,7 +253,7 @@ function buildFrame(dt, now) {
     msg = pipeline.process(lastHandsRaw, now, 4 / 3, true);
   }
   lastMsg = msg;
-  if (calib && msg?.raw) { calib.xs.push(msg.raw[0]); calib.ys.push(msg.raw[1]); }
+  if (calib && msg?.raw) { calib.xs.push(msg.raw[0]); calib.ys.push(msg.raw[1]); if (msg.rawRoll !== null) calib.rolls.push(msg.rawRoll); }
   const hand = !!msg && msg.handDetected && msg.confidence >= 0.4;
   if (hand) {
     const cursor = [msg.x, msg.y];
@@ -298,6 +300,12 @@ function updateUI(res, fps) {
   ch.className = `chip ${hand ? 'ok' : 'warn'}`;
   ch.lastElementChild.textContent = hand ? msg.gesture.replace('_', ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()) : 'No hand';
   $('#chip-fps span').textContent = `${Math.round(fps)} fps`;
+  $('#chip-cam').hidden = !tracker.running;
+  const cs = $('#chip-state');
+  cs.hidden = viewMode === 'viewer' || mode === 'mouse';
+  const stateName = { idle: 'IDLE', hover: 'HOVER', selected: 'SELECTED', dragging: 'DRAGGING', released: 'RELEASED', lost: 'TRACKING LOST' }[ctl.state] || 'IDLE';
+  cs.className = `chip ${ctl.state === 'lost' ? 'bad' : ctl.state === 'dragging' ? 'ok' : ''}`;
+  cs.firstElementChild.textContent = stateName;
 
   // coach bar
   let h = viewMode === 'viewer' ? viewer.core.hint() : ctl.hint();
@@ -387,7 +395,8 @@ function tick() {
   const res = buildFrame(dt, now);
   handOverUI(res.hand, res.frame, res.el, dt);
   const welcomeOpen = !$('#welcome').hidden;
-  const f = welcomeOpen ? { present: false } : res.frame;
+  if (acc) { if (!acc.done) acc.update(dt, res.hand ? res.msg.gesture : 'NONE'); renderAccuracy(); }
+  const f = (welcomeOpen || (acc && !acc.done)) ? { present: false } : res.frame;
   if (viewMode === 'viewer') {
     viewer.core.update(f, dt); viewer.render(); updateUI(res, fpsEMA);
     return;
@@ -450,6 +459,7 @@ vwCanvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 const COMMANDS = [
+  { name: 'Test gesture recognition accuracy', run: openAccuracy },
   { name: 'Flip the selected shape left to right (mirror X)', run: () => { const o = sel(); o ? setTransform('sx', -o.sx) : toast('Select a shape first'); } },
   { name: 'Flip the selected shape up and down (mirror Y)', run: () => { const o = sel(); o ? setTransform('sy', -o.sy) : toast('Select a shape first'); } },
   { name: 'Reset the selected shape to its original form', run: () => { const o = sel(); if (o) { edit('tf-reset', () => { Object.assign(o, TRANSFORM_DEFAULTS, { scale: 1 }); scene.clamp(o); }); toast('Shape reset'); } else toast('Select a shape first'); } },
@@ -578,6 +588,12 @@ bind('#set-smooth', 'smoothing', 'number', () => { profile.smoothing = settings.
 bind('#set-dwell', 'dwell', 'number', () => { $('#set-dwell-val').textContent = `${settings.dwell.toFixed(1)} s`; });
 bind('#set-dwell-on', 'dwellOn'); bind('#set-mirror', 'mirror', 'checkbox', syncModeUI); bind('#set-pip', 'pip', 'checkbox', syncModeUI);
 bind('#set-snap', 'snap'); bind('#set-keys', 'keys');
+bind('#set-filter', 'filterMode', 'value', () => { profile.filter = settings.filterMode; pipeline.refresh(); });
+bind('#set-pinch', 'pinch', 'number', () => { profile.pinchEnter = settings.pinch; profile.pinchExit = settings.pinch + 0.14; pipeline.refresh(); $('#set-pinch-val').textContent = settings.pinch.toFixed(2); });
+bind('#set-bigcursor', 'bigCursor', 'checkbox', () => { document.documentElement.dataset.bigcursor = String(settings.bigCursor); });
+$('#set-pinch-val').textContent = settings.pinch.toFixed(2);
+document.documentElement.dataset.bigcursor = String(settings.bigCursor);
+$('#btn-accuracy').addEventListener('click', () => { $('#dlg-settings').close(); openAccuracy(); });
 bind('#set-contrast', 'contrast', 'checkbox', () => { document.documentElement.dataset.contrast = settings.contrast ? 'high' : ''; });
 $('#set-dwell-val').textContent = `${settings.dwell.toFixed(1)} s`;
 document.documentElement.dataset.contrast = settings.contrast ? 'high' : '';
@@ -709,6 +725,80 @@ function refreshTransform(o) {
   $('#tf-matrix').replaceChildren(...cells);
 }
 
+// ---------------------------------------------------------------- gesture accuracy test
+let acc = null, accShown = '', accDots = [];
+const GLYPH = { OPEN_PALM: 'hand', PINCH: 'pinch', FIST: 'fist', POINT: 'point', VICTORY: 'victory', THUMBS_UP: 'thumb' };
+const accShow = (id) => ['acc-start', 'acc-run', 'acc-done'].forEach((x) => { document.getElementById(x).hidden = x !== id; });
+function openAccuracy() {
+  if (mode === 'mouse') return toast('Turn the camera on first. The test measures the hand tracker');
+  if (tutorial.active) endLessons(false);
+  acc = null; $('#acc').hidden = false; accShow('acc-start');
+}
+function startAccuracy() {
+  acc = new AccuracyTest({ trials: Number($('#acc-trials').value), practice: true });
+  accShown = '';
+  accDots = acc.sequence.map((_, i) => Object.assign(document.createElement('i'), { className: i < acc.practiceCount ? 'practice' : '' }));
+  $('#acc-dots').replaceChildren(...accDots);
+  accShow('acc-run');
+}
+function closeAccuracy() { acc = null; $('#acc').hidden = true; }
+function renderAccuracy() {
+  if (!acc) return;
+  if (acc.done) { if (accShown !== 'done') { accShown = 'done'; showAccuracyResults(); } return; }
+  const key = `${acc.index}|${acc.phase}`;
+  if (accShown !== key) {
+    accShown = key;
+    $('#acc-count').textContent = acc.isPractice ? `Practice ${acc.index + 1} of ${acc.practiceCount}` : `Try ${acc.index - acc.practiceCount + 1} of ${acc.scoredTotal}`;
+    $('#acc-target').textContent = gestureLabel(acc.target);
+    $('#acc-instruction').textContent = INSTRUCTIONS[acc.target];
+    $('#acc-glyph').innerHTML = `<use href="#i-${GLYPH[acc.target]}"/>`;
+    $('#acc-stage').dataset.phase = acc.phase;
+    $('#acc-phase').textContent = acc.phase === 'prepare' ? 'Get ready' : acc.phase === 'hold' ? 'Hold it now' : 'Relax your hand';
+    accDots.forEach((d, i) => { if (i === acc.index) d.classList.add('now'); else d.classList.remove('now'); });
+    if (acc.phase === 'rest' && acc.index >= acc.practiceCount) { const r = acc.results[acc.results.length - 1]; if (r) accDots[acc.index].classList.add(r.correct ? 'ok' : 'miss'); }
+  }
+  $('#acc-ring').style.setProperty('--p', acc.phaseProgress.toFixed(3));
+}
+function showAccuracyResults() {
+  accShow('acc-done');
+  const pct = (v) => (v === null ? 'n/a' : `${Math.round(v * 100)}%`);
+  const ci = acc.accuracyCi;
+  $('#st-overall').textContent = pct(acc.accuracy);
+  $('#st-ci').textContent = ci ? `95% interval ${pct(ci.lo)} to ${pct(ci.hi)}` : 'no tries';
+  $('#st-macro').textContent = pct(acc.macroAccuracy);
+  const times = acc.perGesture().filter((r) => r.meanSeconds !== null);
+  $('#st-time').textContent = times.length ? `${(times.reduce((s, r) => s + r.meanSeconds, 0) / times.length).toFixed(1)} s` : 'n/a';
+  const bars = acc.perGesture().map((r) => {
+    const row = document.createElement('div'); row.className = `gbar${r.accuracy !== null && r.accuracy < 0.7 ? ' low' : ''}`;
+    const name = document.createElement('span'); name.textContent = gestureLabel(r.gesture);
+    const track = document.createElement('div'); track.className = 'track';
+    const fill = document.createElement('i'); fill.className = 'fill'; fill.style.width = `${(r.accuracy ?? 0) * 100}%`;
+    track.append(fill);
+    if (r.ci) { const w = document.createElement('i'); w.className = 'whisker'; w.style.left = `${r.ci.lo * 100}%`; w.style.width = `${Math.max(1, (r.ci.hi - r.ci.lo) * 100)}%`; w.title = `95% interval ${pct(r.ci.lo)} to ${pct(r.ci.hi)}`; track.append(w); }
+    const val = document.createElement('span'); val.className = 'val'; val.textContent = `${r.correct}/${r.attempts}`;
+    row.append(name, track, val); return row;
+  });
+  $('#acc-bars').replaceChildren(...bars);
+  const m = acc.matrix(), tbl = $('#acc-matrix'), mkRow = (cells, header) => { const tr = document.createElement('tr'); cells.forEach((c) => { const td = document.createElement(header ? 'th' : 'td'); td.textContent = c; tr.append(td); }); return tr; };
+  tbl.replaceChildren(mkRow(['', ...OBSERVED.map((o) => (o === 'NONE' ? 'None' : gestureLabel(o)))], true), ...TEST_GESTURES.map((g) => {
+    const tr = mkRow([gestureLabel(g), ...OBSERVED.map((o) => m[g][o])]);
+    [...tr.children].slice(1).forEach((td, i) => { td.className = 'heat'; td.style.setProperty('--h', String(m[g][OBSERVED[i]] / Math.max(1, acc.attempts / TEST_GESTURES.length))); });
+    tr.firstChild.style.textAlign = 'left'; return tr;
+  }));
+  $('#acc-note').textContent = `${acc.attempts} scored tries. With this few tries the interval is wide: treat the result as a pilot. Instructed gestures usually score higher than natural use, and results hold only for this person, camera and light.`;
+}
+$('#acc-go').addEventListener('click', startAccuracy);
+$('#acc-cancel').addEventListener('click', closeAccuracy);
+$('#acc-stop').addEventListener('click', () => { acc?.abort(); });
+$('#acc-close').addEventListener('click', closeAccuracy);
+$('#acc-effort').addEventListener('input', (e) => { $('#acc-effort-val').textContent = e.target.value; });
+$('#acc-csv').addEventListener('click', () => {
+  if (!acc) return;
+  const blob = new Blob([acc.toCsv($('#acc-id').value, $('#acc-cond').value, $('#acc-effort').value)], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob); download('gesture-accuracy.csv', url); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('Results saved as CSV');
+});
+
 // ---------------------------------------------------------------- start
 addEventListener('resize', () => view.resize());
 new ResizeObserver(() => { view.resize(); if (viewMode === 'viewer') viewer.resize(); }).observe($('#stage'));
@@ -719,5 +809,5 @@ if (params.has('demo')) demoStart_();
 if (params.has('lessons')) startLessons();
 if (params.has('viewer')) { setViewMode('viewer'); if (params.has('sample')) viewer.addSample().then(() => { viewer.resize(); updateViewerUI(); }); }
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__gs = { viewer, scene, history, ctl, view, pipeline, tutorial, get mode() { return mode; }, get lastMsg() { return lastMsg; }, tracker };
+window.__gs = { openAccuracy, get accuracy() { return acc; }, viewer, scene, history, ctl, view, pipeline, tutorial, get mode() { return mode; }, get lastMsg() { return lastMsg; }, tracker };
 requestAnimationFrame(frameLoop);
