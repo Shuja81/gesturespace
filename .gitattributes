@@ -1,0 +1,16 @@
+* text=auto
+*.sh text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# binary assets
+*.png binary
+*.jpg binary
+*.wasm binary
+*.task binary
+
+# vendored / generated: keep out of language statistics and diffs
+web/vendor/** linguist-vendored
+web/models/** linguist-vendored
+graphics_engine/third_party/** linguist-vendored
+documentation/** linguist-documentation

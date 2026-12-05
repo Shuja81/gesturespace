@@ -1,0 +1,27 @@
+# Build output and environments
+.venv/
+graphics_engine/build/
+dist/
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Runtime files written when the apps run
+logs/
+settings.json
+saves/
+screenshots/
+vision_engine/profiles/
+*.bmp
+
+# Study data (personal data, never commit) and generated reports
+evaluation/data/
+evaluation/RESULTS.md
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp

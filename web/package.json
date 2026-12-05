@@ -1,0 +1,15 @@
+{
+  "name": "gesturespace-web",
+  "version": "1.6.0",
+  "private": true,
+  "description": "GestureSpace web app: touchless 3D workspace and picture viewer",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "python serve.py",
+    "test": "node --test tests/engine.test.mjs tests/viewer.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,37 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do **not** attach camera images or recordings of people without their consent.
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Which edition?
+      options: [Web app, Desktop app (C++/OpenGL), Vision engine (Python), Documentation]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open the app\n2. ..."
+  - type: input
+    id: env
+    attributes:
+      label: Browser / OS / camera
+      placeholder: "Chrome 130, Windows 11, built-in 720p webcam"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, console errors or logs
+      description: For the desktop app, `logs/app.log` is useful.

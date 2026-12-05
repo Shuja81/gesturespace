@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GestureSpace: move 3D objects with your hand</title>
+<meta name="description" content="Control a 3D workspace with your hand and an ordinary webcam. Runs entirely in your browser: nothing is uploaded or saved.">
+<meta name="theme-color" content="#0b0f17">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9"/></symbol>
+    <symbol id="i-sphere" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12c2.5 2.6 14.5 2.6 17 0M12 3.5c-3 3-3 14 0 17"/></symbol>
+    <symbol id="i-pyramid" viewBox="0 0 24 24"><path d="M12 3.5 3.5 18.5 12 21l8.5-2.5L12 3.5ZM12 3.5V21"/></symbol>
+    <symbol id="i-torus" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6"/><ellipse cx="12" cy="12" rx="3.2" ry="1.8"/></symbol>
+    <symbol id="i-cylinder" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="6.5" ry="2.7"/><path d="M5.5 6.5v11c0 1.5 2.9 2.7 6.5 2.7s6.5-1.2 6.5-2.7v-11"/></symbol>
+    <symbol id="i-cone" viewBox="0 0 24 24"><path d="M12 3.5 5.5 17.5c0 1.5 2.9 2.7 6.5 2.7s6.5-1.2 6.5-2.7L12 3.5Z"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4.5 11.5 9 16M5 11.5h9.5a5 5 0 0 1 0 10H12"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 7 4.5 4.5L15 16M19 11.5H9.5a5 5 0 0 0 0 10H12"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-4.5a1.5 1.5 0 0 1 3 0V13m0-4a1.5 1.5 0 0 1 3 0v5.5c0 4-2.5 6.5-6.5 6.5-3 0-4.7-1.3-6.2-3.7L4 14.5a1.6 1.6 0 0 1 2.6-1.8L8 14.5"/></symbol>
+    <symbol id="i-pinch" viewBox="0 0 24 24"><path d="M4 18c3-1 6-4 8-6m-8-9c3 1 6 4 8 6"/><circle cx="13.5" cy="12" r="1.6"/><path d="M17 8l2.5-2.5M17.5 12H21M17 16l2.5 2.5"/></symbol>
+    <symbol id="i-pointer" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.4"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></symbol>
+    <symbol id="i-drag" viewBox="0 0 24 24"><rect x="3" y="8" width="7" height="8" rx="1.6"/><path d="M13 12h8m-3-3 3 3-3 3"/></symbol>
+    <symbol id="i-twist" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.5 4v4.5H15"/></symbol>
+    <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.7 2.8L16 9.5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6.5" width="13" height="11" rx="2.4"/><path d="m16 11 5-3v8l-5-3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.8v.1"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5m4-5v5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5M5 19.5h14"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.4"/><circle cx="9" cy="10" r="1.7"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4.5H9"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5 4 20Zm9-13 3 3"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.8" transform="rotate(-30 12 12)"/><path d="m8 11 1.5 1M11 9.2l1 1.7M14 7.5l1.5 1"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 5.5-7 6.5 7 6.5"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9.5 5.5 7 6.5-7 6.5"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-flipx" viewBox="0 0 24 24"><path d="M12 3v18M8 7 3.5 12 8 17V7ZM16 7l4.5 5-4.5 5V7Z"/></symbol>
+    <symbol id="i-flipy" viewBox="0 0 24 24"><path d="M3 12h18M7 8l5-4.5L17 8H7ZM7 16l5 4.5 5-4.5H7Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 8.5 4.5v9L12 21l-8.5-4.5v-9L12 3Zm0 9 8.5-4.5M12 12 3.5 7.5M12 12v9"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip" href="#stage">Skip to the 3D view</a>
+
+<div class="app" id="app" data-mode="mouse" data-view="3d">
+  <header class="topbar" role="banner">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8aa4ff"/><stop offset="1" stop-color="#6ee7c8"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M16 6.5 7.5 11.2v9.6L16 25.5l8.5-4.7v-9.6L16 6.5Zm0 9.8 8.5-5.1M16 16.3l-8.5-5.1M16 16.3v9.2" fill="none" stroke="#0b0f17" stroke-width="1.9" stroke-linejoin="round"/></svg>
+      <span>GestureSpace</span>
+    </div>
+    <div class="modeswitch" role="tablist" aria-label="Workspace">
+      <button class="mode" role="tab" id="mode-3d" aria-selected="true" type="button">3D workspace</button>
+      <button class="mode" role="tab" id="mode-viewer" aria-selected="false" type="button">Touchless viewer</button>
+    </div>
+    <div class="chips" role="status" aria-live="polite">
+      <span class="chip" id="chip-input"><i class="dot"></i><span>Mouse</span></span>
+      <span class="chip" id="chip-hand" hidden><i class="dot"></i><span>No hand</span></span>
+      <span class="chip" id="chip-fps" hidden><span>0 fps</span></span>
+    </div>
+    <div class="topactions">
+      <button class="btn ghost" id="btn-camera" type="button"><svg class="ic"><use href="#i-camera"/></svg><span>Use camera</span></button>
+      <button class="btn ghost" id="btn-demo" type="button"><svg class="ic"><use href="#i-play"/></svg><span>Watch demo</span></button>
+      <button class="btn ghost icon" id="btn-palette" type="button" aria-label="Search commands (Ctrl+K)" title="Search commands (Ctrl+K)"><svg class="ic"><use href="#i-search"/></svg></button>
+      <button class="btn ghost icon" id="btn-help" type="button" aria-label="Help" title="Help (?)"><svg class="ic"><use href="#i-help"/></svg></button>
+      <button class="btn ghost icon" id="btn-settings" type="button" aria-label="Settings" title="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="tools" aria-label="Tools" data-ui>
+    <div class="t3d" data-for="3d">
+    <div class="tool-group" role="group" aria-label="Add a shape">
+      <button class="tool" data-shape="cube" type="button" aria-label="Add cube" title="Add cube (1)"><svg class="ic"><use href="#i-cube"/></svg><small>Cube</small></button>
+      <button class="tool" data-shape="sphere" type="button" aria-label="Add sphere" title="Add sphere (2)"><svg class="ic"><use href="#i-sphere"/></svg><small>Sphere</small></button>
+      <button class="tool" data-shape="pyramid" type="button" aria-label="Add pyramid" title="Add pyramid (3)"><svg class="ic"><use href="#i-pyramid"/></svg><small>Pyramid</small></button>
+      <button class="tool" data-shape="torus" type="button" aria-label="Add torus" title="Add torus (4)"><svg class="ic"><use href="#i-torus"/></svg><small>Torus</small></button>
+      <button class="tool" data-shape="cylinder" type="button" aria-label="Add cylinder" title="Add cylinder (5)"><svg class="ic"><use href="#i-cylinder"/></svg><small>Cylinder</small></button>
+      <button class="tool" data-shape="cone" type="button" aria-label="Add cone" title="Add cone (6)"><svg class="ic"><use href="#i-cone"/></svg><small>Cone</small></button>
+    </div>
+    <div class="tool-sep" role="separator"></div>
+    <div class="tool-group" role="group" aria-label="History">
+      <button class="tool" id="btn-undo" type="button" aria-label="Undo" title="Undo (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg><small>Undo</small></button>
+      <button class="tool" id="btn-redo" type="button" aria-label="Redo" title="Redo (Ctrl+Y)"><svg class="ic"><use href="#i-redo"/></svg><small>Redo</small></button>
+    </div>
+    <div class="tool-sep" role="separator"></div>
+    <div class="tool-group" role="group" aria-label="Lessons and models">
+      <button class="tool" id="btn-lessons" type="button" aria-label="Learn the gestures" title="Learn the gestures"><svg class="ic"><use href="#i-hand"/></svg><small>Learn</small></button>
+      <button class="tool" id="btn-import" type="button" aria-label="Import a 3D model" title="Import a .glb model"><svg class="ic"><use href="#i-box"/></svg><small>Import</small></button>
+    </div>
+  </div>
+    <div class="vtools" data-for="viewer">
+      <div class="tool-group" role="group" aria-label="Pictures">
+        <button class="tool" id="v-open" type="button" aria-label="Open pictures" title="Open pictures"><svg class="ic"><use href="#i-upload"/></svg><small>Open</small></button>
+        <button class="tool" id="v-prev" type="button" aria-label="Previous picture" title="Previous (Left arrow)"><svg class="ic"><use href="#i-left"/></svg><small>Back</small></button>
+        <button class="tool" id="v-next" type="button" aria-label="Next picture" title="Next (Right arrow)"><svg class="ic"><use href="#i-right"/></svg><small>Next</small></button>
+      </div>
+      <div class="tool-sep" role="separator"></div>
+      <div class="tool-group" role="group" aria-label="Tool">
+        <button class="tool" id="v-pan" data-vtool="pan" type="button" aria-pressed="true" title="Move and zoom"><svg class="ic"><use href="#i-drag"/></svg><small>Move</small></button>
+        <button class="tool" id="v-pen" data-vtool="pen" type="button" aria-pressed="false" title="Draw (P)"><svg class="ic"><use href="#i-pen"/></svg><small>Draw</small></button>
+        <button class="tool" id="v-measure" data-vtool="measure" type="button" aria-pressed="false" title="Measure (M)"><svg class="ic"><use href="#i-ruler"/></svg><small>Measure</small></button>
+      </div>
+      <div class="tool-sep" role="separator"></div>
+      <div class="tool-group" role="group" aria-label="View">
+        <button class="tool" id="v-fit" type="button" aria-label="Fit to screen" title="Fit (0)"><svg class="ic"><use href="#i-fit"/></svg><small>Fit</small></button>
+        <button class="tool" id="v-flipx" type="button" aria-label="Flip left to right" title="Flip left to right" aria-pressed="false"><svg class="ic"><use href="#i-flipx"/></svg><small>Flip</small></button>
+        <button class="tool" id="v-flipy" type="button" aria-label="Flip top to bottom" title="Flip top to bottom" aria-pressed="false"><svg class="ic"><use href="#i-flipy"/></svg><small>Flip</small></button>
+        <button class="tool" id="v-turn" type="button" aria-label="Turn 90 degrees" title="Turn 90°"><svg class="ic"><use href="#i-twist"/></svg><small>Turn</small></button>
+        <button class="tool" id="v-undo" type="button" aria-label="Undo last mark" title="Undo last mark (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg><small>Undo</small></button>
+        <button class="tool" id="v-save" type="button" aria-label="Save marked-up picture" title="Save the picture with your marks"><svg class="ic"><use href="#i-image"/></svg><small>Save</small></button>
+      </div>
+    </div>
+    </nav>
+
+  <main class="stage" id="stage" tabindex="-1">
+    <canvas id="gl" aria-label="3D workspace. Use the mouse, or your hand once the camera is on."></canvas>
+    <canvas id="vw" hidden aria-label="Picture viewer. Use the mouse, or your hand once the camera is on."></canvas>
+    <div class="vw-empty" id="vw-empty" hidden data-ui>
+      <svg class="ic big"><use href="#i-hand"/></svg>
+      <h2>Look at pictures without touching anything</h2>
+      <p>Recipes while your hands are covered in flour. Plans in the workshop. Photos from the lab bench. Open them here, then move, zoom, turn, draw and measure with your hand.</p>
+      <div class="vw-actions">
+        <button class="btn primary xl" id="vw-open" type="button"><svg class="ic"><use href="#i-upload"/></svg><span>Open pictures</span></button>
+        <button class="btn xl" id="vw-sample" type="button"><svg class="ic"><use href="#i-box"/></svg><span>Try a sample plan</span></button>
+      </div>
+      <p class="fine">You can also drag pictures onto this page. They stay in this page and are never uploaded.</p>
+    </div>
+    <div class="ring-target" id="ring-target" hidden></div>
+    <div class="coach" id="coach" role="status" aria-live="polite">
+      <svg class="ic big" id="coach-icon"><use href="#i-pointer"/></svg>
+      <span id="coach-text">Move over a shape, then pinch or click and drag</span>
+    </div>
+    <div class="pip" id="pip" hidden data-ui>
+      <video id="video" playsinline muted></video>
+      <canvas id="skeleton"></canvas>
+      <div class="pip-note" id="pip-note"></div>
+    </div>
+    <div class="notice" id="notice" role="alert" hidden></div>
+  </main>
+
+  <aside class="inspector" aria-label="Inspector" data-ui>
+    <section class="card" id="card-object" data-for="3d">
+      <h2>Selected</h2>
+      <div class="empty" id="obj-empty">
+        <svg class="ic big"><use href="#i-pinch"/></svg>
+        <p>Nothing selected yet.<br>Click or pinch a shape to select it.</p>
+      </div>
+      <div id="obj-panel" hidden>
+        <p class="obj-name"><span id="obj-title">Cube</span></p>
+        <div class="swatches" id="swatches" role="group" aria-label="Colour"></div>
+        <div class="stepper"><span>Size</span>
+          <button class="btn icon" id="size-minus" type="button" aria-label="Smaller"><svg class="ic"><use href="#i-minus"/></svg></button>
+          <output id="size-val">1.00×</output>
+          <button class="btn icon" id="size-plus" type="button" aria-label="Bigger"><svg class="ic"><use href="#i-plus"/></svg></button>
+        </div>
+        <div class="stepper"><span>Turn</span>
+          <button class="btn icon" id="rot-minus" type="button" aria-label="Turn left"><svg class="ic flip"><use href="#i-twist"/></svg></button>
+          <output id="rot-val">0°</output>
+          <button class="btn icon" id="rot-plus" type="button" aria-label="Turn right"><svg class="ic"><use href="#i-twist"/></svg></button>
+        </div>
+        <div class="row2">
+          <button class="btn" id="btn-copy" type="button"><svg class="ic"><use href="#i-copy"/></svg><span>Copy</span></button>
+          <button class="btn danger" id="btn-delete" type="button"><svg class="ic"><use href="#i-trash"/></svg><span>Delete</span></button>
+        </div>
+      </div>
+    </section>
+    <section class="card" data-for="viewer">
+      <h2>Pictures</h2>
+      <ul class="pics" id="pics" aria-label="Open pictures"></ul>
+      <p class="hint" id="pics-empty">No pictures yet.</p>
+    </section>
+    <section class="card" data-for="viewer">
+      <h2>Pen</h2>
+      <div class="swatches pen" id="pen-colours" role="group" aria-label="Pen colour"></div>
+      <div class="stepper"><span>Thickness</span>
+        <button class="btn icon" id="pen-minus" type="button" aria-label="Thinner"><svg class="ic"><use href="#i-minus"/></svg></button>
+        <output id="pen-val">4</output>
+        <button class="btn icon" id="pen-plus" type="button" aria-label="Thicker"><svg class="ic"><use href="#i-plus"/></svg></button>
+      </div>
+      <button class="btn wide" id="v-clear" type="button"><svg class="ic"><use href="#i-trash"/></svg><span>Clear marks on this picture</span></button>
+    </section>
+    <section class="card" data-for="viewer">
+      <h2>Real measurements</h2>
+      <p class="hint">Measure something you know, such as a scale bar, then tell me how long it really is. Every measurement then reads in real units.</p>
+      <div class="scale-row">
+        <input id="scale-len" type="number" min="0" step="any" inputmode="decimal" placeholder="Length" aria-label="Real length of the last measured line">
+        <select id="scale-unit" aria-label="Unit"><option>m</option><option>cm</option><option>mm</option><option>ft</option><option>in</option></select>
+        <button class="btn" id="scale-apply" type="button">Set</button>
+      </div>
+    </section>
+    <section class="card" data-for="viewer">
+      <h2>Hands-free</h2>
+      <p class="hint">Pinch and move: pan. Two hands: zoom. Twist: rotate. Thumbs-up: next picture. Victory sign: previous. Hold a fist: fit to screen.</p>
+    </section>
+    <section class="card tf" id="card-transform" data-for="3d" hidden>
+      <h2>Transform</h2>
+      <div id="tf-rows"></div>
+      <div class="flip-row" role="group" aria-label="Flip (reflect) the shape">
+        <span>Flip</span>
+        <button class="btn" type="button" data-flip="sx" aria-pressed="false">X</button>
+        <button class="btn" type="button" data-flip="sy" aria-pressed="false">Y</button>
+        <button class="btn" type="button" data-flip="sz" aria-pressed="false">Z</button>
+      </div>
+      <div class="matrix" id="tf-matrix" role="table" aria-label="The shape's 4 by 4 transformation matrix"></div>
+      <p class="hint">M = T · Ry · Rx · Rz · Shear · Scale. The last column is the position.</p>
+      <div class="row2">
+        <button class="btn" id="tf-reset" type="button"><svg class="ic"><use href="#i-reset"/></svg><span>Reset shape</span></button>
+        <button class="btn" id="tf-copy" type="button"><svg class="ic"><use href="#i-copy"/></svg><span>Copy matrix</span></button>
+      </div>
+    </section>
+    <section class="card" data-for="3d">
+      <h2>Scene</h2>
+      <div class="seg" role="group" aria-label="Starter scene">
+        <button class="btn seg-btn" data-preset="0" type="button">Showroom</button>
+        <button class="btn seg-btn" data-preset="1" type="button">Stack</button>
+        <button class="btn seg-btn" data-preset="2" type="button">Garden</button>
+      </div>
+      <button class="btn wide" id="btn-reset-camera" type="button"><svg class="ic"><use href="#i-reset"/></svg><span>Reset view</span></button>
+    </section>
+    <details class="card more" data-for="3d">
+      <summary><h2>Save and share</h2></summary>
+      <div class="row2">
+        <button class="btn" id="btn-png" type="button"><svg class="ic"><use href="#i-image"/></svg><span>Picture</span></button>
+        <button class="btn" id="btn-export" type="button"><svg class="ic"><use href="#i-download"/></svg><span>Save file</span></button>
+      </div>
+      <button class="btn wide" id="btn-load" type="button"><svg class="ic"><use href="#i-upload"/></svg><span>Open saved file</span></button>
+      <p class="hint">Your work is also saved automatically in this browser.</p>
+    </details>
+    <p class="privacy"><svg class="ic sm"><use href="#i-lock"/></svg> The camera image stays in this page. Nothing is uploaded or saved.</p>
+  </aside>
+</div>
+
+<div class="cursor" id="cursor" hidden aria-hidden="true"><i></i></div>
+
+<!-- Lessons -->
+<section class="lesson" id="lesson" hidden data-ui aria-live="polite" aria-label="Lesson">
+  <div class="lesson-icon"><svg class="ic big" id="lesson-icon"><use href="#i-hand"/></svg></div>
+  <div class="lesson-body">
+    <p class="eyebrow" id="lesson-step">Lesson 1 of 7</p>
+    <h2 id="lesson-title">Say hello</h2>
+    <p id="lesson-text"></p>
+    <p class="mouse-tip" id="lesson-mouse"></p>
+    <div class="dots" id="lesson-dots" aria-hidden="true"></div>
+    <div class="lesson-actions">
+      <button class="btn" id="lesson-skip" type="button">Skip this step</button>
+      <button class="btn ghost" id="lesson-exit" type="button">Exit lessons</button>
+      <button class="btn primary" id="lesson-done" type="button" hidden>Start using GestureSpace</button>
+    </div>
+  </div>
+</section>
+
+<!-- Welcome / camera pre-prompt -->
+<div class="welcome" id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+  <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+  <div class="welcome-card">
+    <svg class="logo big" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M16 6.5 7.5 11.2v9.6L16 25.5l8.5-4.7v-9.6L16 6.5Zm0 9.8 8.5-5.1M16 16.3l-8.5-5.1M16 16.3v9.2" fill="none" stroke="#0b0f17" stroke-width="1.9" stroke-linejoin="round"/></svg>
+    <h1 id="welcome-title">Move 3D objects with your hand</h1>
+    <p class="lead">Pinch to grab, twist to turn, open your hand to let go. All you need is the webcam you already have.</p>
+    <ul class="points">
+      <li><svg class="ic"><use href="#i-lock"/></svg><div><strong>Private by design</strong><span>Your camera image is processed inside this page. It is never uploaded or saved.</span></div></li>
+      <li><svg class="ic"><use href="#i-hand"/></svg><div><strong>Learn in two minutes</strong><span>Short lessons check themselves as you try each move.</span></div></li>
+      <li><svg class="ic"><use href="#i-image"/></svg><div><strong>A touchless viewer for messy hands</strong><span>Recipes, plans and photos: pan, zoom, draw and measure without touching anything.</span></div></li>
+      <li><svg class="ic"><use href="#i-pointer"/></svg><div><strong>Mouse always works</strong><span>Everything can also be done with a mouse, keyboard or touch.</span></div></li>
+    </ul>
+    <div class="welcome-actions">
+      <button class="btn primary xl" id="w-camera" type="button"><svg class="ic"><use href="#i-camera"/></svg><span>Start with my camera</span></button>
+      <button class="btn xl" id="w-mouse" type="button"><svg class="ic"><use href="#i-pointer"/></svg><span>Try it with the mouse</span></button>
+      <button class="btn ghost xl" id="w-demo" type="button"><svg class="ic"><use href="#i-play"/></svg><span>Watch a demo</span></button>
+    </div>
+    <p class="fine" id="w-note">Your browser will ask for camera permission after you press the first button. You can say no and still use everything with the mouse.</p>
+  </div>
+</div>
+
+<!-- Settings -->
+<dialog class="dialog" id="dlg-settings" aria-labelledby="set-title">
+  <form method="dialog">
+    <header><h2 id="set-title">Settings</h2><button class="btn ghost icon" value="close" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></header>
+    <div class="fields">
+      <label class="field"><span>Smoothing <small>lower is faster, higher is steadier</small></span><input type="range" id="set-smooth" min="0" max="1" step="0.05"></label>
+      <label class="field"><span>Hover-to-click time <small id="set-dwell-val">1.0 s</small></span><input type="range" id="set-dwell" min="0.5" max="2.5" step="0.1"></label>
+      <label class="check"><input type="checkbox" id="set-dwell-on"><span>Click buttons by hovering over them (dwell)</span></label>
+      <label class="check"><input type="checkbox" id="set-mirror"><span>Mirror the camera (like a mirror)</span></label>
+      <label class="check"><input type="checkbox" id="set-pip"><span>Show the camera preview</span></label>
+      <label class="check"><input type="checkbox" id="set-snap"><span>Snap to a grid while moving</span></label>
+      <label class="check"><input type="checkbox" id="set-keys"><span>Single-key shortcuts (turn off if they clash with your assistive software)</span></label>
+      <label class="check"><input type="checkbox" id="set-contrast"><span>Higher contrast</span></label>
+      <label class="field"><span>Camera</span><select id="set-camera"><option value="">Default camera</option></select></label>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" id="btn-calibrate" type="button">Calibrate my reach (8 s)</button>
+      <button class="btn" id="btn-forget" type="button">Reset all settings</button>
+      <button class="btn primary" value="close">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Help -->
+<dialog class="dialog wide" id="dlg-help" aria-labelledby="help-title">
+  <form method="dialog">
+    <header><h2 id="help-title">How to use GestureSpace</h2><button class="btn ghost icon" value="close" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></header>
+    <div class="help-grid">
+      <section><h3>Hand</h3><dl>
+        <dt>Pinch on a shape</dt><dd>Grab and move it on the floor</dd>
+        <dt>Twist your wrist while pinching</dt><dd>Turn it</dd>
+        <dt>Second hand pinches</dt><dd>Resize (hands apart = bigger)</dd>
+        <dt>Pinch empty space</dt><dd>Orbit the view (two hands: zoom)</dd>
+        <dt>Fist while holding</dt><dd>Cancel, it goes back</dd>
+        <dt>Thumbs-up / victory (hold)</dt><dd>Undo / redo</dd>
+        <dt>Rest on a button</dt><dd>It clicks after a moment</dd>
+      </dl></section>
+      <section><h3>Mouse and keyboard</h3><dl>
+        <dt>Drag a shape / empty space</dt><dd>Move it / orbit</dd>
+        <dt>Right-drag, wheel</dt><dd>Orbit, zoom</dd>
+        <dt>Ctrl+K</dt><dd>Search every command</dd>
+        <dt>Ctrl+Z, Ctrl+Y</dt><dd>Undo, redo</dd>
+        <dt>1 to 6</dt><dd>Add a shape</dd>
+        <dt>Q, E, + and −</dt><dd>Turn, resize</dd>
+        <dt>Delete, Ctrl+D</dt><dd>Delete, copy</dd>
+        <dt>Esc</dt><dd>Cancel or deselect</dd>
+      </dl></section>
+    </div>
+    <p class="hint">Tip: rest your arm now and then. Hold your hand about an arm's length from the camera in good light.</p>
+    <div class="dialog-actions"><button class="btn" id="help-lessons" type="button">Replay the lessons</button><button class="btn primary" value="close">Close</button></div>
+  </form>
+</dialog>
+
+<!-- Command palette -->
+<div class="palette" id="palette" role="dialog" aria-modal="true" aria-label="Command palette" hidden>
+  <div class="palette-box">
+    <label class="sr-only" for="palette-input">Search commands</label>
+    <div class="palette-field"><svg class="ic"><use href="#i-search"/></svg>
+      <input id="palette-input" type="text" placeholder="Type a command, for example add sphere" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list"></div>
+    <ul id="palette-list" role="listbox"></ul>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<input type="file" id="file-pics" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml" multiple hidden>
+<input type="file" id="file-model" accept=".glb,.gltf,model/gltf-binary" hidden>
+<input type="file" id="file-scene" accept="application/json,.json" hidden>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

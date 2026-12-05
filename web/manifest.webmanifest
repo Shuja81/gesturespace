@@ -1,0 +1,10 @@
+{
+  "name": "GestureSpace",
+  "short_name": "GestureSpace",
+  "description": "Move 3D objects with your hand and an ordinary webcam. Private: nothing leaves your browser.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
