@@ -8,7 +8,7 @@ import { Tutorial, LESSONS } from './tutorial.js';
 import { ViewerView } from './viewer.js';
 import { AccuracyTest, TEST_GESTURES, INSTRUCTIONS, OBSERVED, label as gestureLabel } from './accuracy.js';
 import { PEN_COLOURS } from './viewer-core.js';
-import { PhysicsWorld } from './physics.js';
+import { PhysicsWorld, qFromEuler } from './physics.js';
 import { rigidityMeta } from './rigidity.js';
 import { PuzzleManager, LEVELS, GAME_MODES } from './puzzles.js';
 
@@ -50,9 +50,12 @@ const ctl = new Controller(scene, history, view, (event, v) => {
 });
 const physics = new PhysicsWorld();
 const puzzle = new PuzzleManager();
+try { puzzle.loadProgress(JSON.parse(localStorage.getItem('gs.puzzleProgress') || '{}')); } catch { /* private mode */ }
 let physicsDebug = false;
+let puzzleGuide = false;
 
 let mode = 'mouse';          // mouse | camera | demo
+let orbitTool = false;
 let demoStart = 0;
 const mouse = { down: false, latch: false, pressPos: [0.5, 0.5], inside: false, pos: [0.5, 0.5], orbiting: false, last: [0, 0] };
 const handUI = { downEl: null, hoverEl: null, dwell: 0, anchor: [0, 0], armed: true, progress: 0 };
@@ -116,6 +119,14 @@ function nextColour() {
 function setPreset(i) { pushEdit(); presetIdx = i; scene.loadPreset(i); afterEdit(); toast(`Scene: ${['Showroom', 'Stack', 'Garden'][i]}`); }
 function stepSize(f) { const o = sel(); if (!o) return; edit('size', () => { o.scale *= f; scene.clamp(o); }); }
 function stepTurn(d) { const o = sel(); if (!o) return; edit('turn', () => { o.yaw += d; }); }
+function stepLift(dy) {
+  const o = sel(); if (!o) return;
+  edit('lift', () => {
+    o.y = Math.max(scene.restY(o), Math.min(6, o.y + dy));
+    const b = physics.getBody(o.id);
+    if (b) { b.p[1] = o.y; b.v[1] = 0; b.wake(); }
+  });
+}
 function selectNext(dir = 1) {
   if (!scene.objects.length) return;
   const i = scene.objects.findIndex((o) => o.id === scene.selected);
@@ -155,6 +166,9 @@ function syncPhysicsFromScene() {
       body.setRigidity(o.rigidity ?? body.rigidity);
       body.setMass(o.mass ?? body.mass);
       body.rigidityLocked = !!o.rigidityLocked;
+      if (!ctl.dragging || scene.selected !== o.id) {
+        body.q = qFromEuler(o.yaw || 0, o.pitch || 0, o.roll || 0);
+      }
     }
   }
 }
@@ -385,14 +399,21 @@ function updateUI(res, fps) {
       $$('.swatch').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hex === o.color)));
       $('#size-val').textContent = `${o.scale.toFixed(2)}×`;
       $('#rot-val').textContent = `${Math.round(((((o.yaw * 180) / Math.PI) % 360) + 540) % 360 - 180)}°`;
+      $('#y-val').textContent = o.y.toFixed(2);
       const meta = rigidityMeta(o.rigidity ?? 85);
       $('#rigidity-slider').value = String(meta.value);
+      $('#rigidity-slider').disabled = !!o.rigidityLocked;
       $('#rigidity-value').textContent = String(meta.value);
-      $('#rigidity-label').textContent = `${meta.label} - ${meta.summary}`;
+      $('#rigidity-label').textContent = o.rigidityLocked ? 'Locked for this puzzle level.' : `${meta.label} - ${meta.summary}`;
+      const tierEl = $('#rigidity-tier');
+      if (tierEl) { tierEl.textContent = o.rigidityLocked ? `${meta.label} (Locked)` : meta.label; tierEl.dataset.tier = meta.tier; }
       $('#mass-input').value = String(o.mass ?? 1);
     }
+    const ss = $('#status-scene');
+    if (ss) ss.textContent = `${scene.objects.length} object${scene.objects.length === 1 ? '' : 's'}${o ? ` · Selected: ${o.shape}` : ''}`;
     $('#btn-undo').disabled = !history.canUndo; $('#btn-redo').disabled = !history.canRedo;
     $$('.seg-btn').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.preset) === presetIdx)));
+    if (viewMode === 'game') renderGameObjects();
   }
 
   // hand cursor
@@ -408,11 +429,13 @@ function updateUI(res, fps) {
   }
   $('#gl').classList.toggle('grabbing', ctl.dragging);
 
-  // lesson targets
+  // lesson or puzzle guide ring
   const ct = tutorial.cursorTarget, rt = $('#ring-target');
   rt.hidden = !ct;
   if (ct) { const r = $('#stage').getBoundingClientRect(); rt.style.left = `${ct[0] * innerWidth - r.left}px`; rt.style.top = `${ct[1] * innerHeight - r.top}px`; }
-  view.setRing(tutorial.floorTarget);
+  if (tutorial.active) view.setRing(tutorial.floorTarget);
+  else if (viewMode === 'game' && puzzle.active && puzzleGuide) view.setRing(computePuzzleGuideTarget());
+  else view.setRing(null);
   drawSkeleton();
 }
 
@@ -422,7 +445,7 @@ function drawSkeleton() {
   if (cv.width !== w) { cv.width = w; cv.height = h; }
   const c = cv.getContext('2d'); c.clearRect(0, 0, w, h);
   const bones = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
-  c.lineWidth = 2.5; c.strokeStyle = lastMsg?.pinch ? '#6BCB9E' : '#4EA8DE';
+  c.lineWidth = 2.5; c.strokeStyle = lastMsg?.pinch ? '#39856A' : '#315CDB';
   for (const hand of lastHandsRaw) {
     for (const [a, b] of bones) { c.beginPath(); c.moveTo(hand.points[a][0] * w, hand.points[a][1] * h); c.lineTo(hand.points[b][0] * w, hand.points[b][1] * h); c.stroke(); }
     c.fillStyle = '#EAEFF5'; for (const p of hand.points) { c.beginPath(); c.arc(p[0] * w, p[1] * h, 2.4, 0, 7); c.fill(); }
@@ -461,8 +484,16 @@ function tick() {
     const o = sel();
     const body = o ? physics.getBody(o.id) : null;
     if (body) {
-      if (!physics.grab.active || physics.grab.grabbedId !== body.id) physics.grab.begin(body, [o.x, o.y, o.z], o.yaw);
-      else physics.grab.updateTarget([o.x, o.y, o.z], o.yaw);
+      let targetY = Math.max(o.y, scene.restY(o));
+      for (const other of physics.bodies.values()) {
+        if (other.id === body.id) continue;
+        if (Math.abs(o.x - other.p[0]) < (other.half[0] + body.half[0]) * 0.85 &&
+            Math.abs(o.z - other.p[2]) < (other.half[2] + body.half[2]) * 0.85) {
+          targetY = Math.max(targetY, other.aabbMax[1] + body.half[1] + 0.04);
+        }
+      }
+      if (!physics.grab.active || physics.grab.grabbedId !== body.id) physics.grab.begin(body, [o.x, targetY, o.z], o.yaw);
+      else physics.grab.updateTarget([o.x, targetY, o.z], o.yaw);
     }
   } else if (physics.grab.active) {
     physics.grab.release(physics.getBody(physics.grab.grabbedId));
@@ -470,24 +501,33 @@ function tick() {
   physics.step(dt);
   for (const o of scene.objects) {
     const body = physics.getBody(o.id);
-    if (!body || ctl.dragging && scene.selected === o.id) continue;
+    if (!body) continue;
+    if (ctl.dragging && scene.selected === o.id) { o.y = body.p[1]; continue; }
     o.x = body.p[0];
     o.y = body.p[1];
     o.z = body.p[2];
   }
   if (puzzle.active) {
     const result = puzzle.update(dt, physics);
-    $('#puzzle-status').textContent = puzzle.completed
-      ? `Completed - ${puzzle.lastResult.score} points, ${puzzle.lastResult.stars} stars`
+    const statusEl = $('#puzzle-status');
+    statusEl.textContent = puzzle.completed
+      ? `Completed — ${puzzle.lastResult.score} pts (${puzzle.lastResult.stars} ★)`
       : puzzle.failed
-        ? `Failed - ${puzzle.failReason}`
+        ? `Failed — ${puzzle.failReason}`
         : puzzle.lastValidation.details;
-    if (result) toast(`Puzzle complete: ${result.score} points`);
+    statusEl.dataset.state = puzzle.completed ? 'ok' : puzzle.failed ? 'fail' : puzzle.lastValidation.valid ? 'ok' : 'neutral';
+    updateGameHUD();
+    if (result) {
+      try { localStorage.setItem('gs.puzzleProgress', JSON.stringify(puzzle.progressStore)); } catch { /* private mode */ }
+      refreshPuzzleSelect();
+      toast(`Puzzle complete: ${result.score} points`);
+    }
   }
+  view.syncPuzzle(puzzle);
   view.sync(scene, { hover: ctl.dragging ? -1 : ctl.hover, selected: scene.selected, dragging: ctl.dragging && !ctl.draggingCamera, scaling: ctl.scaling }, physics);
   view.render(now);
   updateUI(res, fpsEMA);
-  if (ctl.stats.commits !== lastCommits) { lastCommits = ctl.stats.commits; scheduleSave(); }
+  if (ctl.stats.commits !== lastCommits) { lastCommits = ctl.stats.commits; if (puzzle.active) puzzle.recordMove(); scheduleSave(); }
 }
 let lastCommits = 0;
 
@@ -499,7 +539,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (mode === 'demo') demoStop();
   canvas.setPointerCapture(e.pointerId);
   mouse.pos = norm(e); mouse.inside = true;
-  if (e.button === 0 && !e.altKey && !e.shiftKey) { mouse.down = true; mouse.latch = true; mouse.pressPos = norm(e); }
+  if (e.button === 0 && !e.altKey && !e.shiftKey && !orbitTool) { mouse.down = true; mouse.latch = true; mouse.pressPos = norm(e); }
   else { mouse.orbiting = true; mouse.last = [e.clientX, e.clientY]; }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -521,7 +561,7 @@ vwCanvas.addEventListener('pointerdown', (e) => {
   if (mode === 'demo') demoStop();
   vwCanvas.setPointerCapture(e.pointerId);
   mouse.pos = norm(e); mouse.inside = true;
-  if (e.button === 0 && !e.altKey && !e.shiftKey) { mouse.down = true; mouse.latch = true; mouse.pressPos = norm(e); }
+  if (e.button === 0 && !e.altKey && !e.shiftKey && !orbitTool) { mouse.down = true; mouse.latch = true; mouse.pressPos = norm(e); }
   else { mouse.orbiting = true; mouse.last = [e.clientX, e.clientY]; }
 });
 vwCanvas.addEventListener('pointermove', (e) => {
@@ -589,6 +629,7 @@ function onKey(e) {
   if (n >= 1 && n <= 6) addShape(SHAPES[n - 1]);
   else if (k === 'delete' || k === 'backspace') removeSel();
   else if (k === 'q') stepTurn(0.15); else if (k === 'e') stepTurn(-0.15);
+  else if (k === 'w') stepLift(0.35); else if (k === 's') stepLift(-0.35);
   else if (k === '+' || k === '=') stepSize(1.1); else if (k === '-') stepSize(1 / 1.1);
   else if (k === 'c') nextColour();
   else if (k === 'l') startLessons();
@@ -636,25 +677,130 @@ $('#btn-palette').addEventListener('click', openPalette);
 $('#btn-help').addEventListener('click', () => $('#dlg-help').showModal());
 $('#btn-settings').addEventListener('click', () => $('#dlg-settings').showModal());
 const puzzleSelect = $('#puzzle-level');
-puzzleSelect.replaceChildren(...LEVELS.map((level, i) => {
-  const option = new Option(`${level.difficulty} - ${level.title}`, String(i));
-  return option;
-}));
+function refreshPuzzleSelect() {
+  const cur = puzzleSelect.value || '0';
+  puzzleSelect.replaceChildren(...LEVELS.map((level, i) => {
+    const p = puzzle.progressStore[level.id];
+    const badge = p ? `✓ ${p.stars}★ ` : '';
+    return new Option(`${badge}${level.difficulty} — ${level.title}`, String(i));
+  }));
+  puzzleSelect.value = cur;
+}
+refreshPuzzleSelect();
+function computePuzzleGuideTarget() {
+  const lv = puzzle.level;
+  if (!lv || puzzle.completed) return null;
+  if (lv.targets) {
+    const matched = puzzle.lastValidation?.matchedTargets || [];
+    const nextIdx = lv.targets.findIndex((_, i) => !matched.includes(i));
+    if (nextIdx >= 0) {
+      const t = lv.targets[nextIdx];
+      return [t.x, t.z];
+    }
+  }
+  if (lv.zones && lv.zones.length) {
+    const z = lv.zones[0];
+    return [z.x, z.z];
+  }
+  if (lv.stackRule) {
+    return [lv.stackRule.center[0], lv.stackRule.center[1]];
+  }
+  if (lv.bridgeRule) {
+    return [(lv.bridgeRule.spanX[0] + lv.bridgeRule.spanX[1]) / 2, 0];
+  }
+  return null;
+}
+function livePuzzleGuideText(lv) {
+  if (!lv) return '';
+  if (!puzzle.active || puzzle.level?.id !== lv.id) return lv.hint || '';
+  if (puzzle.completed) return 'Level complete! Choose another level or press Restart.';
+  if (lv.mode === 'rigidity-challenge') {
+    const o = scene.objects.find((obj) => !obj.rigidityLocked) || sel();
+    if (lv.zones && o && (o.rigidity ?? 85) > 35) {
+      return `Step 1: Select the cube and drag Rigidity below 30 (currently ${Math.round(o.rigidity ?? 85)}).`;
+    }
+    if (lv.stackRule) {
+      const zTarget = lv.stackRule.center;
+      const inPad = o && Math.hypot(o.x - zTarget[0], o.z - zTarget[1]) <= lv.stackRule.radius;
+      if (!inPad && (o?.rigidity ?? 85) > 30) return 'Step 1: Lower the unlocked cube’s Rigidity below 25 to squeeze through the gate.';
+      if (!inPad) return 'Step 2: Drag the soft cube through the narrow gate onto the green pad.';
+      if ((o?.rigidity ?? 85) < lv.stackRule.minRigidity) return `Step 3: Raise Rigidity to ${lv.stackRule.minRigidity}+ so it becomes rigid, then stack the heavy block on top.`;
+      return 'Step 4: Drag the heavy block onto the hardened base cube and hold steady.';
+    }
+  }
+  if (lv.bridgeRule) {
+    if (puzzle.testLoadId < 0 && puzzle.lastValidation.progress >= 0.45) {
+      return 'Step 2: Beams are in place — press "Test Bridge" to drop the test load!';
+    }
+  }
+  return lv.hint || '';
+}
+function updateGameHUD() {
+  const lv = puzzle.active ? puzzle.level : LEVELS[Number(puzzleSelect.value || 0)];
+  if (!lv) return;
+  const gm = GAME_MODES[lv.mode];
+  $('#game-mode-badge').textContent = gm ? gm.name : lv.mode;
+  $('#game-diff-badge').textContent = lv.difficulty;
+  $('#game-level-title').textContent = lv.title;
+  const hintEl = $('#puzzle-hint');
+  if (hintEl) hintEl.textContent = livePuzzleGuideText(lv);
+  const pct = Math.round((puzzle.active ? (puzzle.completed ? 1 : puzzle.lastValidation.progress || 0) : 0) * 100);
+  $('#game-progress-pct').textContent = `${pct}%`;
+  $('#game-progress-bar').style.width = `${pct}%`;
+  $('#game-moves').textContent = String(puzzle.active ? puzzle.moves : 0);
+  $('#game-timer').textContent = `${(puzzle.active ? puzzle.elapsed : 0).toFixed(1)}s`;
+  const best = puzzle.progressStore[lv.id];
+  $('#game-score').textContent = best ? `${best.score} (${best.stars}★)` : '—';
+}
+function renderGameObjects() {
+  const list = $('#game-objects-list');
+  if (!list) return;
+  if (!scene.objects.length) {
+    list.innerHTML = '<p class="hint">Start a level to inspect its objects.</p>';
+    return;
+  }
+  list.replaceChildren(...scene.objects.map((o, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'game-obj-item';
+    b.setAttribute('aria-current', String(o.id === scene.selected));
+    const left = document.createElement('span');
+    left.textContent = `${i + 1}. ${o.shape}`;
+    const right = document.createElement('small');
+    right.textContent = `R ${Math.round(o.rigidity ?? 85)}${o.rigidityLocked ? ' (Locked)' : ''}`;
+    b.append(left, right);
+    b.addEventListener('click', () => { scene.selected = o.id; uiKey = ''; });
+    return b;
+  }));
+}
 function startPuzzle(index = Number(puzzleSelect.value || 0)) {
   puzzle.startLevel(index, scene, physics);
   ctl.sceneReplaced();
   syncPhysicsFromScene();
   $('#puzzle-objective').textContent = puzzle.level.objective;
-  $('#puzzle-status').textContent = puzzle.lastValidation.details || 'Level ready.';
+  const statusEl = $('#puzzle-status');
+  statusEl.textContent = puzzle.lastValidation.details || 'Level ready.';
+  statusEl.dataset.state = 'neutral';
   $('#bridge-test').hidden = puzzle.level.mode !== 'bridge-builder';
+  updateGameHUD();
+  renderGameObjects();
   toast(`Started: ${puzzle.level.title}`);
 }
 puzzleSelect.addEventListener('change', () => {
   const level = LEVELS[Number(puzzleSelect.value)];
   $('#puzzle-objective').textContent = level.objective;
+  updateGameHUD();
 });
+updateGameHUD();
 $('#puzzle-start').addEventListener('click', () => startPuzzle());
 $('#puzzle-restart').addEventListener('click', () => startPuzzle(puzzle.levelIndex));
+$('#puzzle-guide').addEventListener('click', (e) => {
+  puzzleGuide = !puzzleGuide;
+  e.currentTarget.setAttribute('aria-pressed', String(puzzleGuide));
+  e.currentTarget.textContent = puzzleGuide ? 'Hide step-by-step guide' : 'Show step-by-step guide';
+  if (puzzleGuide && !puzzle.active) startPuzzle();
+  toast(puzzleGuide ? 'Step-by-step guide active' : 'Guide hidden');
+});
 $('#bridge-test').addEventListener('click', () => {
   if (puzzle.triggerTestLoad(scene, physics) >= 0) { syncPhysicsFromScene(); toast('Test load released'); }
 });
@@ -669,6 +815,9 @@ $('#rigidity-slider').addEventListener('input', (e) => {
   const meta = rigidityMeta(value);
   $('#rigidity-value').textContent = String(meta.value);
   $('#rigidity-label').textContent = `${meta.label} - ${meta.summary}`;
+  const tierEl = $('#rigidity-tier');
+  if (tierEl) { tierEl.textContent = meta.label; tierEl.dataset.tier = meta.tier; }
+  if (viewMode === 'game') renderGameObjects();
   scheduleSave();
 });
 $('#mass-input').addEventListener('change', (e) => {
@@ -692,14 +841,34 @@ $('#physics-debug').addEventListener('click', (e) => {
   toast(`Physics debug ${physicsDebug ? 'enabled' : 'disabled'}`);
 });
 function toggleInspector(force) {
-  const show = $('#app').classList.toggle('show-inspector', force);
-  $('#btn-inspector').setAttribute('aria-expanded', String(show));
+  const appEl = $('#app');
+  if (window.innerWidth <= 1024) {
+    const show = appEl.classList.toggle('show-inspector', force);
+    $('#btn-inspector').setAttribute('aria-expanded', String(show));
+  } else {
+    const collapsed = force !== undefined ? !force : !appEl.classList.contains('inspector-collapsed');
+    appEl.classList.toggle('inspector-collapsed', collapsed);
+    $('#btn-inspector').setAttribute('aria-expanded', String(!collapsed));
+    view.resize();
+    if (viewMode === 'viewer') viewer.resize();
+  }
 }
 $('#btn-inspector').addEventListener('click', () => toggleInspector());
-$('#stage').addEventListener('pointerdown', () => { if ($('#app').classList.contains('show-inspector')) toggleInspector(false); });
+$('#stage').addEventListener('pointerdown', () => { if (window.innerWidth <= 1024 && $('#app').classList.contains('show-inspector')) toggleInspector(false); });
+$('#tool-select').addEventListener('click', () => {
+  orbitTool = false;
+  $('#tool-select').setAttribute('aria-pressed', 'true');
+  $('#tool-orbit').setAttribute('aria-pressed', 'false');
+});
+$('#tool-orbit').addEventListener('click', () => {
+  orbitTool = true;
+  $('#tool-select').setAttribute('aria-pressed', 'false');
+  $('#tool-orbit').setAttribute('aria-pressed', 'true');
+});
 $('#help-lessons').addEventListener('click', () => { $('#dlg-help').close(); startLessons(); });
 $('#size-minus').addEventListener('click', () => stepSize(1 / 1.15)); $('#size-plus').addEventListener('click', () => stepSize(1.15));
 $('#rot-minus').addEventListener('click', () => stepTurn(0.26)); $('#rot-plus').addEventListener('click', () => stepTurn(-0.26));
+$('#y-minus').addEventListener('click', () => stepLift(-0.35)); $('#y-plus').addEventListener('click', () => stepLift(0.35));
 $('#btn-copy').addEventListener('click', copySel); $('#btn-delete').addEventListener('click', removeSel);
 $('#btn-reset-camera').addEventListener('click', () => view.resetCamera());
 $$('.seg-btn').forEach((b) => b.addEventListener('click', () => setPreset(Number(b.dataset.preset))));
@@ -751,10 +920,32 @@ function setViewMode(m) {
   viewMode = m;
   ctl.cancel(); mouse.down = false; mouse.orbiting = false;
   $('#app').dataset.view = m;
-  $('#gl').hidden = m !== '3d'; vwCanvas.hidden = m !== 'viewer';
-  $('#mode-3d').setAttribute('aria-selected', String(m === '3d')); $('#mode-viewer').setAttribute('aria-selected', String(m === 'viewer'));
-  if (m === 'viewer') { viewer.resize(); updateViewerUI(); if (tutorial.active) endLessons(false); } else view.resize();
-  toast(m === 'viewer' ? 'Touchless viewer: hands-free pictures, drawing and measuring' : '3D workspace');
+  $('#gl').hidden = m === 'viewer';
+  vwCanvas.hidden = m !== 'viewer';
+  if (m !== 'viewer') $('#vw-empty').hidden = true;
+  if (m !== 'game') view.setRing(null);
+  $('#mode-3d').setAttribute('aria-selected', String(m === '3d'));
+  $('#mode-game').setAttribute('aria-selected', String(m === 'game'));
+  $('#mode-viewer').setAttribute('aria-selected', String(m === 'viewer'));
+  if (m === 'viewer') {
+    viewer.resize(); updateViewerUI(); if (tutorial.active) endLessons(false);
+    toast('Touchless viewer: hands-free pictures, drawing and measuring');
+  } else if (m === 'game') {
+    view.resize();
+    if (!puzzle.active) startPuzzle(Number(puzzleSelect.value || 0));
+    else { updateGameHUD(); renderGameObjects(); }
+    toast('Puzzle & Physics Lab');
+  } else {
+    if (puzzle.active) {
+      puzzle.active = false;
+      view.syncPuzzle(null);
+      if (!restoreScene()) scene.loadPreset(0);
+      ctl.sceneReplaced();
+      syncPhysicsFromScene();
+    }
+    view.resize();
+    toast('3D Studio');
+  }
 }
 function updateViewerUI() {
   const c = viewer.core, has = !!c.img;
@@ -798,6 +989,7 @@ function viewerKey(e, ctrl) {
   else if (k === 'escape') c.endDrag();
 }
 $('#mode-3d').addEventListener('click', () => setViewMode('3d'));
+$('#mode-game').addEventListener('click', () => setViewMode('game'));
 $('#mode-viewer').addEventListener('click', () => setViewMode('viewer'));
 for (const id of ['#v-open', '#vw-open']) $(id).addEventListener('click', () => $('#file-pics').click());
 $('#vw-sample').addEventListener('click', async () => { await viewer.addSample(); viewer.resize(); updateViewerUI(); toast('Sample plan opened. Try Measure'); });
@@ -950,7 +1142,7 @@ new ResizeObserver(() => { view.resize(); if (viewMode === 'viewer') viewer.resi
 if (!restoreScene()) scene.loadPreset(0);
 syncPhysicsFromScene();
 syncModeUI(); view.resize();
-$('#welcome').hidden = !(!settings.seen || params.has('welcome')) || params.has('nowelcome') || params.has('demo');
+$('#welcome').hidden = params.has('nowelcome') || params.has('demo') || params.has('lessons') || params.has('viewer');
 if (params.has('demo')) demoStart_();
 if (params.has('lessons')) startLessons();
 if (params.has('viewer')) { setViewMode('viewer'); if (params.has('sample')) viewer.addSample().then(() => { viewer.resize(); updateViewerUI(); }); }

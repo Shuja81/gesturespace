@@ -33,6 +33,9 @@ export class View3D {
     this.geoms = new Map();
     this.raycaster = new THREE.Raycaster();
     this.time = 0;
+    this.puzzleGroup = new THREE.Group();
+    this.scene.add(this.puzzleGroup);
+    this._puzzleKey = '';
 
     this.scene.add(new THREE.HemisphereLight(0xDDE6F0, 0x222831, 0.95));
     const sun = new THREE.DirectionalLight(0xF8FAFC, 1.75);
@@ -46,14 +49,14 @@ export class View3D {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: 0x0B0E12, opacity: 0.44 }));
     floor.receiveShadow = true;
     this.scene.add(floor);
-    const grid = new THREE.GridHelper(40, 40, 0x3A4554, 0x252C36);
-    grid.material.transparent = true; grid.material.opacity = 0.52; grid.position.y = 0.002;
+    const grid = new THREE.GridHelper(40, 40, 0x4B5665, 0x2D3744);
+    grid.material.transparent = true; grid.material.opacity = 0.55; grid.position.y = 0.002;
     this.scene.add(grid);
     const edge = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-7.6, -5.6], [7.6, -5.6], [7.6, 5.6], [-7.6, 5.6]].map(([x, z]) => new THREE.Vector3(x, 0.01, z))),
-      new THREE.LineBasicMaterial({ color: 0x4EA8DE, transparent: true, opacity: 0.45 }));
+      new THREE.LineBasicMaterial({ color: 0x5B8CE8, transparent: true, opacity: 0.40 }));
     this.scene.add(edge);
 
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.78, 1.0, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6BCB9E, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.78, 1.0, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x39856A, side: THREE.DoubleSide, transparent: true, opacity: 0.90 }));
     this.ring.position.y = 0.03; this.ring.visible = false;
     this.scene.add(this.ring);
     this.updateCamera();
@@ -113,7 +116,12 @@ export class View3D {
       body = this.models.get(o.modelKey).clone(true);
       body.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     } else {
-      const g = this.geoms.get(o.shape) || (this.geoms.set(o.shape, geometryFor(o.shape)), this.geoms.get(o.shape));
+      let g;
+      if (o.shape === 'cube' && o.half) {
+        g = new THREE.BoxGeometry(o.half[0] * 2, o.half[1] * 2, o.half[2] * 2);
+      } else {
+        g = this.geoms.get(o.shape) || (this.geoms.set(o.shape, geometryFor(o.shape)), this.geoms.get(o.shape));
+      }
       body = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: o.color, roughness: 0.38, metalness: 0.08, flatShading: o.shape === 'pyramid' }));
       body.castShadow = true; body.receiveShadow = true;
       if (o.shape !== 'sphere') {
@@ -161,12 +169,76 @@ export class View3D {
       if (outline) {
         const sel = o.id === state.selected, hov = o.id === state.hover;
         outline.visible = sel || hov;
-        outline.material.color.set(sel ? (state.scaling ? 0x7EC4EE : state.dragging ? 0x6BCB9E : 0x4EA8DE) : 0x6BCB9E);
+        outline.material.color.set(sel ? (state.scaling ? 0xE47752 : state.dragging ? 0x39856A : 0x315CDB) : 0x5B8CE8);
       }
-      if (body.material?.emissive) body.material.emissive.set(o.id === state.selected ? 0x0F2433 : 0x000000);
+      if (body.material?.emissive) body.material.emissive.set(o.id === state.selected ? 0x0E1B3A : 0x000000);
     }
   }
   setRing(pos) { this.ring.visible = !!pos; if (pos) { this.ring.position.set(pos[0], 0.03, pos[1]); this.ring.scale.setScalar(1 + 0.06 * Math.sin(this.time * 4)); } }
+
+  syncPuzzle(puzzle) {
+    if (!puzzle?.active || !puzzle.level) {
+      if (this._puzzleKey) { this.puzzleGroup.clear(); this._puzzleKey = ''; }
+      return;
+    }
+    const lv = puzzle.level;
+    const matched = puzzle.lastValidation?.matchedTargets || [];
+    const key = `${lv.id}:${matched.join(',')}`;
+    if (key === this._puzzleKey) return;
+    this._puzzleKey = key;
+    this.puzzleGroup.clear();
+
+    for (const env of lv.environment || []) {
+      const h = env.half || [0.5, 0.5, 0.5];
+      const g = new THREE.BoxGeometry(h[0] * 2, h[1] * 2, h[2] * 2);
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: env.color || '#364150', roughness: 0.72, metalness: 0.05 }));
+      m.position.set(env.x, env.y, env.z);
+      m.castShadow = true; m.receiveShadow = true;
+      m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), new THREE.LineBasicMaterial({ color: 0x8EA0B5, transparent: true, opacity: 0.25 })));
+      this.puzzleGroup.add(m);
+    }
+
+    if (lv.targets) {
+      lv.targets.forEach((t, idx) => {
+        const isMatched = matched.includes(idx);
+        const col = isMatched ? 0x39856A : 0x5B8CE8;
+        const g = this.geoms.get(t.shape) || (this.geoms.set(t.shape, geometryFor(t.shape)), this.geoms.get(t.shape));
+        const ghost = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: isMatched ? 0.28 : 0.16, depthWrite: false }));
+        ghost.position.set(t.x, t.y, t.z);
+        ghost.rotation.y = t.yaw ?? 0;
+        ghost.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.75 })));
+        this.puzzleGroup.add(ghost);
+      });
+    }
+
+    if (lv.zones) {
+      for (const z of lv.zones) {
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(z.radius, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x39856A, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+        disc.position.set(z.x, 0.02, z.z);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(z.radius - 0.08, z.radius, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x39856A, side: THREE.DoubleSide }));
+        ring.position.set(z.x, 0.025, z.z);
+        this.puzzleGroup.add(disc, ring);
+      }
+    }
+
+    if (lv.stackRule) {
+      const sr = lv.stackRule;
+      const heightRing = new THREE.Mesh(new THREE.RingGeometry(sr.radius - 0.05, sr.radius, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5B8CE8, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+      heightRing.position.set(sr.center[0], sr.minTopY, sr.center[1]);
+      this.puzzleGroup.add(heightRing);
+    }
+
+    if (lv.bridgeRule) {
+      const br = lv.bridgeRule;
+      const spanW = br.spanX[1] - br.spanX[0];
+      const deckGuide = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(spanW, 0.08, 1.4)),
+        new THREE.LineBasicMaterial({ color: 0x5B8CE8, transparent: true, opacity: 0.65 })
+      );
+      deckGuide.position.set((br.spanX[0] + br.spanX[1]) / 2, br.deckMinY + 0.04, 0);
+      this.puzzleGroup.add(deckGuide);
+    }
+  }
 
   render(time) { this.time = time; this.renderer.render(this.scene, this.camera); }
   screenshot() { this.renderer.render(this.scene, this.camera); return this.canvas.toDataURL('image/png'); }
