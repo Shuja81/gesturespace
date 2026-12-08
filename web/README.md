@@ -20,6 +20,8 @@ Where it helps: following a recipe with floury hands, reading plans or manuals i
 
 ## What is in it
 - Camera pre-prompt, then seven interactive lessons that check themselves; a demo mode that drives the real gesture engine with a pretend hand
+- Fixed-timestep physical simulation with gravity, collision response, physical grabbing, deformation, rigidity, stacking and puzzle validation
+- Puzzle & Physics Lab levels for Shape Builder, Precision Stacking, Geometry Challenge, Bridge Builder and Rigidity Challenge
 - Pinch to grab and slide on the floor, twist to turn, second hand to resize, pinch empty space to orbit, fist to cancel, thumbs-up undo, victory redo
 - Hand-friendly interface: pinch or rest on any button; big targets; command palette (Ctrl+K); settings for smoothing, dwell time, mirror, contrast
 - Practical: import your own `.glb` model, save a picture, save and open scene files, autosave, undo/redo, installable (PWA)
@@ -35,6 +37,9 @@ Where it helps: following a recipe with floury hands, reading plans or manuals i
 | `js/tracker.js` | Webcam and MediaPipe HandLandmarker |
 | `js/viewer-core.js`, `js/viewer.js` | The touchless viewer: logic (tested) and drawing/export |
 | `js/app.js` | Wires everything to the interface |
+| `js/physics.js` | Fixed-timestep rigid/soft-body physics, contacts, grabbing and deformation |
+| `js/rigidity.js` | Centralized rigidity 0–100 to physical parameter mapping |
+| `js/puzzles.js` | Puzzle levels, validation, progression and scoring |
 | `tests/engine.test.mjs` | `node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs` |
 
 Design decisions and their sources: `documentation/research/WEB_UI_DESIGN_RESEARCH.md` and `REAL_WORLD_PROJECTS.md`.

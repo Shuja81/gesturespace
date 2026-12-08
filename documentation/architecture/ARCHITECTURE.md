@@ -89,4 +89,12 @@ The browser app reuses the same design with the layers split by what they may to
 | Hardware | `tracker.js` (webcam + MediaPipe HandLandmarker) | Yes |
 | Wiring | `app.js` | Yes. Fuses hand and mouse into one input frame, drives the state machines, owns the UI |
 
+The web 3D workspace additionally has a fixed-timestep physics layer:
+
+| Module | Responsibility |
+|---|---|
+| `web/js/physics.js` | Gravity, collision manifolds, rigid dynamics, soft deformation, physical grabs and fixed-step/world interpolation |
+| `web/js/rigidity.js` | Continuous rigidity 0–100 mapping to deformation, recovery, friction, restitution, support and grab parameters |
+| `web/js/puzzles.js` | Level definitions, physical/geometric validation, test-load handling, scoring and progression |
+
 Both the 3D workspace (`Controller`) and the viewer (`ViewerCore`) consume the same normalised input frame, so a hand, a mouse and the demo director are interchangeable. Object transforms are stored as parameters and composed as `M = T · Ry · Rx · Rz · Shear · Scale`; picking uses the inverse matrix and floor resting uses the half-height of the transformed box.

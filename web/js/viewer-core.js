@@ -6,7 +6,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrapUnit = (v) => { while (v > 1) v -= 2; while (v < -1) v += 2; return v; };
 
 export const VIEWER_TUNE = { minZoom: 0.05, maxZoom: 40, rotateDead: 0.35, rotateGain: 1.0, pageHold: 0.6, fitHold: 0.8, strokeStep: 1.5, minMeasure: 4 };
-export const PEN_COLOURS = ['#f0707a', '#f2d36b', '#6ee7a0', '#7ea6ff', '#ffffff'];
+export const PEN_COLOURS = ['#E26D78', '#E09F5A', '#6BCB9E', '#4EA8DE', '#EAEFF5'];
 
 export class ViewerCore {
   /** screenOf(cursor) converts a window-normalised cursor to canvas pixels. */

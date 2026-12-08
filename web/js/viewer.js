@@ -72,8 +72,8 @@ export class ViewerView {
       const a = core.toScreen(...m.a), b = core.toScreen(...m.b), label = core.measureLabel(m);
       g.font = '600 14px system-ui, sans-serif';
       const tw = g.measureText(label).width, cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
-      g.fillStyle = 'rgba(11,15,23,.88)'; g.beginPath(); g.roundRect(cx - tw / 2 - 8, cy - 26, tw + 16, 24, 12); g.fill();
-      g.fillStyle = '#e8ecf6'; g.fillText(label, cx - tw / 2, cy - 9);
+      g.fillStyle = 'rgba(24,28,34,.90)'; g.beginPath(); g.roundRect(cx - tw / 2 - 8, cy - 26, tw + 16, 24, 12); g.fill();
+      g.fillStyle = '#EAEFF5'; g.fillText(label, cx - tw / 2, cy - 9);
     }
   }
 
@@ -85,8 +85,8 @@ export class ViewerView {
     }
     for (const m of im.measures) {
       const t = (this.core.view.zoom > 0 ? 1 / this.core.view.zoom : 1) * unit;
-      g.strokeStyle = '#6ee7c8'; g.lineWidth = 3 * t; g.beginPath(); g.moveTo(...m.a); g.lineTo(...m.b); g.stroke();
-      g.fillStyle = '#6ee7c8'; for (const p of [m.a, m.b]) { g.beginPath(); g.arc(p[0], p[1], 5 * t, 0, 7); g.fill(); }
+      g.strokeStyle = '#6BCB9E'; g.lineWidth = 3 * t; g.beginPath(); g.moveTo(...m.a); g.lineTo(...m.b); g.stroke();
+      g.fillStyle = '#6BCB9E'; for (const p of [m.a, m.b]) { g.beginPath(); g.arc(p[0], p[1], 5 * t, 0, 7); g.fill(); }
     }
   }
 
@@ -99,11 +99,11 @@ export class ViewerView {
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const s of im.strokes) { g.strokeStyle = s.color; g.lineWidth = s.width; g.beginPath(); s.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
     for (const m of im.measures) {
-      g.strokeStyle = '#1fb89a'; g.lineWidth = 3 * px; g.beginPath(); g.moveTo(...m.a); g.lineTo(...m.b); g.stroke();
+      g.strokeStyle = '#2D9D6F'; g.lineWidth = 3 * px; g.beginPath(); g.moveTo(...m.a); g.lineTo(...m.b); g.stroke();
       const label = this.core.measureLabel(m); g.font = `600 ${16 * px}px system-ui, sans-serif`;
       const tw = g.measureText(label).width, cx = (m.a[0] + m.b[0]) / 2, cy = (m.a[1] + m.b[1]) / 2;
-      g.fillStyle = 'rgba(11,15,23,.88)'; g.beginPath(); g.roundRect(cx - tw / 2 - 8 * px, cy - 30 * px, tw + 16 * px, 26 * px, 12 * px); g.fill();
-      g.fillStyle = '#fff'; g.fillText(label, cx - tw / 2, cy - 10 * px);
+      g.fillStyle = 'rgba(24,28,34,.90)'; g.beginPath(); g.roundRect(cx - tw / 2 - 8 * px, cy - 30 * px, tw + 16 * px, 26 * px, 12 * px); g.fill();
+      g.fillStyle = '#EAEFF5'; g.fillText(label, cx - tw / 2, cy - 10 * px);
     }
     return cv.toDataURL('image/png');
   }

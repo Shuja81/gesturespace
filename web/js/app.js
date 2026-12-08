@@ -8,6 +8,9 @@ import { Tutorial, LESSONS } from './tutorial.js';
 import { ViewerView } from './viewer.js';
 import { AccuracyTest, TEST_GESTURES, INSTRUCTIONS, OBSERVED, label as gestureLabel } from './accuracy.js';
 import { PEN_COLOURS } from './viewer-core.js';
+import { PhysicsWorld } from './physics.js';
+import { rigidityMeta } from './rigidity.js';
+import { PuzzleManager, LEVELS, GAME_MODES } from './puzzles.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -45,6 +48,9 @@ const ctl = new Controller(scene, history, view, (event, v) => {
   else if (event === 'drop') chirp(520);
   else if (event === 'select') chirp(760);
 });
+const physics = new PhysicsWorld();
+const puzzle = new PuzzleManager();
+let physicsDebug = false;
 
 let mode = 'mouse';          // mouse | camera | demo
 let demoStart = 0;
@@ -82,7 +88,7 @@ function edit(key, fn) {  // coalesce bursts of the same edit into one undo step
   fn();
   afterEdit();
 }
-function afterEdit() { ctl.sceneReplaced(); scheduleSave(); }
+function afterEdit() { ctl.sceneReplaced(); syncPhysicsFromScene(); scheduleSave(); }
 
 // ---------------------------------------------------------------- scene actions
 const sel = () => scene.find(scene.selected);
@@ -119,6 +125,39 @@ function selectNext(dir = 1) {
 // ---------------------------------------------------------------- persistence, export, import
 let saveTimer = 0;
 function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem('gs.scene', JSON.stringify(scene.toJSON())); } catch { /* full or private */ } }, 400); }
+function syncPhysicsFromScene() {
+  const live = new Set(scene.objects.map((o) => o.id));
+  for (const id of [...physics.bodies.keys()]) {
+    if (!live.has(id) && !puzzle.envIds.includes(id)) physics.removeBody(id);
+  }
+  for (const o of scene.objects) {
+    let body = physics.getBody(o.id);
+    if (!body) {
+      body = physics.addBody({
+        id: o.id,
+        shape: o.shape,
+        x: o.x,
+        y: o.y,
+        z: o.z,
+        yaw: o.yaw,
+        pitch: o.pitch,
+        roll: o.roll,
+        scale: o.scale,
+        sx: o.sx,
+        sy: o.sy,
+        sz: o.sz,
+        half: o.half,
+        mass: o.mass,
+        rigidity: o.rigidity ?? 85,
+        rigidityLocked: !!o.rigidityLocked,
+      });
+    } else {
+      body.setRigidity(o.rigidity ?? body.rigidity);
+      body.setMass(o.mass ?? body.mass);
+      body.rigidityLocked = !!o.rigidityLocked;
+    }
+  }
+}
 function restoreScene() {
   if (params.has('fresh')) return false;
   try { const raw = localStorage.getItem('gs.scene'); return raw ? scene.fromJSON(JSON.parse(raw)) && scene.objects.length > 0 : false; } catch { return false; }
@@ -152,7 +191,7 @@ async function importModel(buffer) {
     const key = `m${Date.now() % 1e9}`;
     view.addModel(key, outer);
     pushEdit();
-    const id = scene.add('model', 0, 0, '#e8ecf6', { half: [size.x * k / 2, size.y * k / 2, size.z * k / 2].map((v) => Math.max(v, 0.1)), modelKey: key });
+    const id = scene.add('model', 0, 0, '#EAEFF5', { half: [size.x * k / 2, size.y * k / 2, size.z * k / 2].map((v) => Math.max(v, 0.1)), modelKey: key });
     scene.selected = id; afterEdit(); toast('Model added. Grab it like any shape');
   } catch { toast('Could not read that model. Try a .glb file'); }
 }
@@ -180,8 +219,14 @@ function demoStart_() { if (tracker.running) stopCamera(); mode = 'demo'; demoSt
 function demoStop() { if (mode === 'demo') { mode = tracker.running ? 'camera' : 'mouse'; syncModeUI(); } }
 function syncModeUI() {
   $('#app').dataset.mode = mode;
-  $('#btn-camera span').textContent = tracker.running ? 'Camera off' : 'Use camera';
-  $('#btn-demo span').textContent = mode === 'demo' ? 'Stop demo' : 'Watch demo';
+  const camLabel = tracker.running ? 'Camera off' : 'Use camera';
+  const demoLabel = mode === 'demo' ? 'Stop demo' : 'Watch demo';
+  $('#btn-camera span').textContent = camLabel;
+  $('#btn-camera').title = camLabel;
+  $('#btn-camera').setAttribute('aria-label', camLabel);
+  $('#btn-demo span').textContent = demoLabel;
+  $('#btn-demo').title = demoLabel;
+  $('#btn-demo').setAttribute('aria-label', demoLabel);
   $('#pip').hidden = !(settings.pip && (tracker.running || mode === 'demo'));
   $('#pip').classList.toggle('mirror', settings.mirror);
   $('#video').style.visibility = tracker.running ? 'visible' : 'hidden';
@@ -329,7 +374,7 @@ function updateUI(res, fps) {
 
   // inspector, buttons (only when something changed)
   const o = sel();
-  const key = JSON.stringify([scene.selected, o && [o.color, o.scale.toFixed(2), o.yaw.toFixed(2), o.shape, ...['x', 'y', 'z', 'pitch', 'roll', 'sx', 'sy', 'sz', 'shear'].map((k) => (o[k] ?? 0).toFixed(2))], history.canUndo, history.canRedo, presetIdx, scene.objects.length]);
+  const key = JSON.stringify([scene.selected, o && [o.color, o.scale.toFixed(2), o.yaw.toFixed(2), o.shape, o.rigidity ?? 85, o.mass ?? 1, o.rigidityLocked ? 1 : 0, ...['x', 'y', 'z', 'pitch', 'roll', 'sx', 'sy', 'sz', 'shear'].map((k) => (o[k] ?? 0).toFixed(2))], history.canUndo, history.canRedo, presetIdx, scene.objects.length]);
   if (key !== uiKey) {
     uiKey = key;
     $('#obj-empty').hidden = !!o; $('#obj-panel').hidden = !o;
@@ -340,6 +385,11 @@ function updateUI(res, fps) {
       $$('.swatch').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hex === o.color)));
       $('#size-val').textContent = `${o.scale.toFixed(2)}×`;
       $('#rot-val').textContent = `${Math.round(((((o.yaw * 180) / Math.PI) % 360) + 540) % 360 - 180)}°`;
+      const meta = rigidityMeta(o.rigidity ?? 85);
+      $('#rigidity-slider').value = String(meta.value);
+      $('#rigidity-value').textContent = String(meta.value);
+      $('#rigidity-label').textContent = `${meta.label} - ${meta.summary}`;
+      $('#mass-input').value = String(o.mass ?? 1);
     }
     $('#btn-undo').disabled = !history.canUndo; $('#btn-redo').disabled = !history.canRedo;
     $$('.seg-btn').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.preset) === presetIdx)));
@@ -372,10 +422,10 @@ function drawSkeleton() {
   if (cv.width !== w) { cv.width = w; cv.height = h; }
   const c = cv.getContext('2d'); c.clearRect(0, 0, w, h);
   const bones = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
-  c.lineWidth = 2.5; c.strokeStyle = lastMsg?.pinch ? '#f5c26b' : '#8aa4ff';
+  c.lineWidth = 2.5; c.strokeStyle = lastMsg?.pinch ? '#6BCB9E' : '#4EA8DE';
   for (const hand of lastHandsRaw) {
     for (const [a, b] of bones) { c.beginPath(); c.moveTo(hand.points[a][0] * w, hand.points[a][1] * h); c.lineTo(hand.points[b][0] * w, hand.points[b][1] * h); c.stroke(); }
-    c.fillStyle = '#fff'; for (const p of hand.points) { c.beginPath(); c.arc(p[0] * w, p[1] * h, 2.4, 0, 7); c.fill(); }
+    c.fillStyle = '#EAEFF5'; for (const p of hand.points) { c.beginPath(); c.arc(p[0] * w, p[1] * h, 2.4, 0, 7); c.fill(); }
   }
   $('#pip-note').textContent = mode === 'demo' ? 'Demo hand' : tracker.running ? `${tracker.inferenceMs.toFixed(0)} ms per frame` : '';
 }
@@ -396,7 +446,7 @@ function tick() {
   handOverUI(res.hand, res.frame, res.el, dt);
   const welcomeOpen = !$('#welcome').hidden;
   if (acc) { if (!acc.done) acc.update(dt, res.hand ? res.msg.gesture : 'NONE'); renderAccuracy(); }
-  const f = (welcomeOpen || (acc && !acc.done)) ? { present: false } : res.frame;
+  const f = (welcomeOpen || !$('#acc').hidden) ? { present: false } : res.frame;
   if (viewMode === 'viewer') {
     viewer.core.update(f, dt); viewer.render(); updateUI(res, fpsEMA);
     return;
@@ -406,7 +456,35 @@ function tick() {
     tutorial.update(!!f.present, dt, scene, history, ctl);
     if (tutorial.takeAdvanced()) { renderLesson(); toast('Nice!'); chirp(990); }
   }
-  view.sync(scene, { hover: ctl.dragging ? -1 : ctl.hover, selected: scene.selected, dragging: ctl.dragging && !ctl.draggingCamera, scaling: ctl.scaling });
+  syncPhysicsFromScene();
+  if (ctl.dragging && scene.selected >= 0) {
+    const o = sel();
+    const body = o ? physics.getBody(o.id) : null;
+    if (body) {
+      if (!physics.grab.active || physics.grab.grabbedId !== body.id) physics.grab.begin(body, [o.x, o.y, o.z], o.yaw);
+      else physics.grab.updateTarget([o.x, o.y, o.z], o.yaw);
+    }
+  } else if (physics.grab.active) {
+    physics.grab.release(physics.getBody(physics.grab.grabbedId));
+  }
+  physics.step(dt);
+  for (const o of scene.objects) {
+    const body = physics.getBody(o.id);
+    if (!body || ctl.dragging && scene.selected === o.id) continue;
+    o.x = body.p[0];
+    o.y = body.p[1];
+    o.z = body.p[2];
+  }
+  if (puzzle.active) {
+    const result = puzzle.update(dt, physics);
+    $('#puzzle-status').textContent = puzzle.completed
+      ? `Completed - ${puzzle.lastResult.score} points, ${puzzle.lastResult.stars} stars`
+      : puzzle.failed
+        ? `Failed - ${puzzle.failReason}`
+        : puzzle.lastValidation.details;
+    if (result) toast(`Puzzle complete: ${result.score} points`);
+  }
+  view.sync(scene, { hover: ctl.dragging ? -1 : ctl.hover, selected: scene.selected, dragging: ctl.dragging && !ctl.draggingCamera, scaling: ctl.scaling }, physics);
   view.render(now);
   updateUI(res, fpsEMA);
   if (ctl.stats.commits !== lastCommits) { lastCommits = ctl.stats.commits; scheduleSave(); }
@@ -487,10 +565,14 @@ const COMMANDS = [
   { name: 'Show or hide the camera preview', run: () => { settings.pip = !settings.pip; store.save(); syncModeUI(); } },
 ];
 function onKey(e) {
-  const t = e.target, typing = t.matches?.('input[type="text"], textarea, select');
+  const t = e.target, typing = t.matches?.('input:not([type="checkbox"]):not([type="range"]), textarea, select');
   const ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
   if (!$('#palette').hidden || typing || $('dialog[open]')) { if (e.key === 'Escape' && !$('#palette').hidden) closePalette(); return; }
+  if (e.key === 'Escape') {
+    if (!$('#acc').hidden) { closeAccuracy(); return; }
+    if ($('#app').classList.contains('show-inspector')) { toggleInspector(false); return; }
+  }
   if (viewMode === 'viewer') { viewerKey(e, ctrl); return; }
   if (ctrl) {
     const k = e.key.toLowerCase();
@@ -553,6 +635,68 @@ $('#btn-demo').addEventListener('click', () => (mode === 'demo' ? demoStop() : d
 $('#btn-palette').addEventListener('click', openPalette);
 $('#btn-help').addEventListener('click', () => $('#dlg-help').showModal());
 $('#btn-settings').addEventListener('click', () => $('#dlg-settings').showModal());
+const puzzleSelect = $('#puzzle-level');
+puzzleSelect.replaceChildren(...LEVELS.map((level, i) => {
+  const option = new Option(`${level.difficulty} - ${level.title}`, String(i));
+  return option;
+}));
+function startPuzzle(index = Number(puzzleSelect.value || 0)) {
+  puzzle.startLevel(index, scene, physics);
+  ctl.sceneReplaced();
+  syncPhysicsFromScene();
+  $('#puzzle-objective').textContent = puzzle.level.objective;
+  $('#puzzle-status').textContent = puzzle.lastValidation.details || 'Level ready.';
+  $('#bridge-test').hidden = puzzle.level.mode !== 'bridge-builder';
+  toast(`Started: ${puzzle.level.title}`);
+}
+puzzleSelect.addEventListener('change', () => {
+  const level = LEVELS[Number(puzzleSelect.value)];
+  $('#puzzle-objective').textContent = level.objective;
+});
+$('#puzzle-start').addEventListener('click', () => startPuzzle());
+$('#puzzle-restart').addEventListener('click', () => startPuzzle(puzzle.levelIndex));
+$('#bridge-test').addEventListener('click', () => {
+  if (puzzle.triggerTestLoad(scene, physics) >= 0) { syncPhysicsFromScene(); toast('Test load released'); }
+});
+$('#rigidity-slider').addEventListener('input', (e) => {
+  const o = sel();
+  if (!o) return toast('Select a shape first');
+  if (o.rigidityLocked) return toast('This object is locked for the puzzle');
+  const value = Number(e.target.value);
+  o.rigidity = value;
+  const body = physics.getBody(o.id);
+  if (body) body.setRigidity(value);
+  const meta = rigidityMeta(value);
+  $('#rigidity-value').textContent = String(meta.value);
+  $('#rigidity-label').textContent = `${meta.label} - ${meta.summary}`;
+  scheduleSave();
+});
+$('#mass-input').addEventListener('change', (e) => {
+  const o = sel();
+  if (!o) return toast('Select a shape first');
+  o.mass = Math.max(0.1, Math.min(100, Number(e.target.value) || 1));
+  e.target.value = String(o.mass);
+  const body = physics.getBody(o.id);
+  if (body) body.setMass(o.mass);
+  scheduleSave();
+});
+$('#physics-reset').addEventListener('click', () => {
+  syncPhysicsFromScene();
+  physics.wakeAll();
+  toast('Physics simulation reset');
+});
+$('#physics-debug').addEventListener('click', (e) => {
+  physicsDebug = !physicsDebug;
+  e.currentTarget.textContent = physicsDebug ? 'Debug on' : 'Debug off';
+  e.currentTarget.setAttribute('aria-pressed', String(physicsDebug));
+  toast(`Physics debug ${physicsDebug ? 'enabled' : 'disabled'}`);
+});
+function toggleInspector(force) {
+  const show = $('#app').classList.toggle('show-inspector', force);
+  $('#btn-inspector').setAttribute('aria-expanded', String(show));
+}
+$('#btn-inspector').addEventListener('click', () => toggleInspector());
+$('#stage').addEventListener('pointerdown', () => { if ($('#app').classList.contains('show-inspector')) toggleInspector(false); });
 $('#help-lessons').addEventListener('click', () => { $('#dlg-help').close(); startLessons(); });
 $('#size-minus').addEventListener('click', () => stepSize(1 / 1.15)); $('#size-plus').addEventListener('click', () => stepSize(1.15));
 $('#rot-minus').addEventListener('click', () => stepTurn(0.26)); $('#rot-plus').addEventListener('click', () => stepTurn(-0.26));
@@ -629,7 +773,8 @@ function updateViewerUI() {
     b.append(img, span); b.addEventListener('click', () => { c.go(i); }); li.append(b); return li;
   }));
   $('#pics-empty').hidden = has;
-  for (const id of ['#v-prev', '#v-next', '#v-fit', '#v-turn', '#v-flipx', '#v-flipy', '#v-undo', '#v-save', '#v-pen', '#v-measure', '#v-pan']) $(id).disabled = !has;
+  for (const id of ['#v-fit', '#v-turn', '#v-flipx', '#v-flipy', '#v-undo', '#v-save', '#v-clear', '#v-pen', '#v-measure', '#v-pan', '#scale-apply']) $(id).disabled = !has;
+  for (const id of ['#v-prev', '#v-next']) $(id).disabled = c.images.length < 2;
 }
 async function loadPictures(files) {
   const n = await viewer.loadFiles(files);
@@ -666,7 +811,7 @@ $('#v-undo').addEventListener('click', () => toast(viewer.core.undoMark() ? 'Mar
 $('#v-save').addEventListener('click', saveMarked);
 $('#v-clear').addEventListener('click', () => { viewer.core.clearMarks(); toast('Marks cleared'); });
 $$('[data-vtool]').forEach((b) => b.addEventListener('click', () => { viewer.core.setTool(b.dataset.vtool); updateViewerUI(); }));
-PEN_COLOURS.forEach((hex) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch'; b.dataset.hex = hex; b.style.background = hex; b.setAttribute('aria-label', `Pen colour ${hex}`); b.addEventListener('click', () => { viewer.core.color = hex; viewer.core.setTool('pen'); updateViewerUI(); }); $('#pen-colours').append(b); });
+PEN_COLOURS.forEach((hex) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch'; b.dataset.hex = hex; b.style.background = hex; b.setAttribute('aria-label', `Pen colour ${hex}`); b.setAttribute('aria-pressed', String(hex === viewer.core.color)); b.addEventListener('click', () => { viewer.core.color = hex; viewer.core.setTool('pen'); updateViewerUI(); }); $('#pen-colours').append(b); });
 $('#pen-minus').addEventListener('click', () => { viewer.core.penWidth = Math.max(1, viewer.core.penWidth - 1); updateViewerUI(); });
 $('#pen-plus').addEventListener('click', () => { viewer.core.penWidth = Math.min(24, viewer.core.penWidth + 1); updateViewerUI(); });
 $('#scale-apply').addEventListener('click', () => {
@@ -803,6 +948,7 @@ $('#acc-csv').addEventListener('click', () => {
 addEventListener('resize', () => view.resize());
 new ResizeObserver(() => { view.resize(); if (viewMode === 'viewer') viewer.resize(); }).observe($('#stage'));
 if (!restoreScene()) scene.loadPreset(0);
+syncPhysicsFromScene();
 syncModeUI(); view.resize();
 $('#welcome').hidden = !(!settings.seen || params.has('welcome')) || params.has('nowelcome') || params.has('demo');
 if (params.has('demo')) demoStart_();

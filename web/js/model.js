@@ -58,7 +58,7 @@ export class Scene {
   find(id) { return this.objects.find((o) => o.id === id) || null; }
 
   add(shape, x, z, color, extra = {}) {
-    const o = { id: this.nextId++, shape, x, y: 0, z, scale: 1, color, ...TRANSFORM_DEFAULTS, ...extra };
+    const o = { id: this.nextId++, shape, x, y: 0, z, scale: 1, color, rigidity: 85, mass: 1, rigidityLocked: false, ...TRANSFORM_DEFAULTS, ...extra };
     o.y = this.restY(o);
     this.clamp(o);
     this.objects.push(o);
@@ -87,6 +87,8 @@ export class Scene {
     o.x = clamp(o.x, -BOUNDS.x, BOUNDS.x);
     o.z = clamp(o.z, -BOUNDS.z, BOUNDS.z);
     o.y = clamp(o.y, this.restY(o), BOUNDS.top);
+    o.rigidity = clamp(Number.isFinite(+o.rigidity) ? +o.rigidity : 85, 0, 100);
+    o.mass = clamp(Number.isFinite(+o.mass) ? +o.mass : 1, 0.1, 100);
   }
   /** Nearest object hit by a ray: the ray is moved into the object's own space with the inverse transform. */
   pick(origin, dir) {
@@ -138,7 +140,7 @@ export class Scene {
         const half = shape === 'model' && Array.isArray(e.half) && e.half.length === 3 ? e.half.map(Number) : undefined;
         if (half && half.some((v) => !(v > 0 && v < 20))) return false;
         const num = (v, d) => (v === undefined ? d : +v);
-        const o = { id: e.id, shape, x: +e.x, y: +e.y, z: +e.z, yaw: +e.yaw, scale: +e.scale, pitch: num(e.pitch, 0), roll: num(e.roll, 0), shear: num(e.shear, 0), sx: num(e.sx, 1), sy: num(e.sy, 1), sz: num(e.sz, 1), color: /^#[0-9a-f]{6}$/i.test(e.color) ? e.color : '#8a93a8' };
+        const o = { id: e.id, shape, x: +e.x, y: +e.y, z: +e.z, yaw: +e.yaw, scale: +e.scale, pitch: num(e.pitch, 0), roll: num(e.roll, 0), shear: num(e.shear, 0), sx: num(e.sx, 1), sy: num(e.sy, 1), sz: num(e.sz, 1), rigidity: num(e.rigidity, 85), mass: num(e.mass, 1), rigidityLocked: !!e.rigidityLocked, color: /^#[0-9a-f]{6}$/i.test(e.color) ? e.color : '#8a93a8' };
         if ([o.pitch, o.roll, o.shear, o.sx, o.sy, o.sz].some((v) => !Number.isFinite(v))) return false;
         if (half) o.half = half;
         if (shape === 'model' && typeof e.modelKey === 'string') o.modelKey = e.modelKey.slice(0, 64);

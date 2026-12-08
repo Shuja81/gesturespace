@@ -34,8 +34,8 @@ export class View3D {
     this.raycaster = new THREE.Raycaster();
     this.time = 0;
 
-    this.scene.add(new THREE.HemisphereLight(0xcfd9ff, 0x2a3350, 0.9));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.9);
+    this.scene.add(new THREE.HemisphereLight(0xDDE6F0, 0x222831, 0.95));
+    const sun = new THREE.DirectionalLight(0xF8FAFC, 1.75);
     sun.position.set(-5, 11, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -43,17 +43,17 @@ export class View3D {
     sun.shadow.radius = 5; sun.shadow.bias = -0.0004;
     this.scene.add(sun);
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.38 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: 0x0B0E12, opacity: 0.44 }));
     floor.receiveShadow = true;
     this.scene.add(floor);
-    const grid = new THREE.GridHelper(40, 40, 0x3a4766, 0x232d46);
-    grid.material.transparent = true; grid.material.opacity = 0.55; grid.position.y = 0.002;
+    const grid = new THREE.GridHelper(40, 40, 0x3A4554, 0x252C36);
+    grid.material.transparent = true; grid.material.opacity = 0.52; grid.position.y = 0.002;
     this.scene.add(grid);
     const edge = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-7.6, -5.6], [7.6, -5.6], [7.6, 5.6], [-7.6, 5.6]].map(([x, z]) => new THREE.Vector3(x, 0.01, z))),
-      new THREE.LineBasicMaterial({ color: 0x8aa4ff, transparent: true, opacity: 0.55 }));
+      new THREE.LineBasicMaterial({ color: 0x4EA8DE, transparent: true, opacity: 0.45 }));
     this.scene.add(edge);
 
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.78, 1.0, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6ee7a0, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }));
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.78, 1.0, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6BCB9E, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
     this.ring.position.y = 0.03; this.ring.visible = false;
     this.scene.add(this.ring);
     this.updateCamera();
@@ -114,10 +114,10 @@ export class View3D {
       body.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     } else {
       const g = this.geoms.get(o.shape) || (this.geoms.set(o.shape, geometryFor(o.shape)), this.geoms.get(o.shape));
-      body = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: o.color, roughness: 0.42, metalness: 0.06, flatShading: o.shape === 'pyramid' }));
+      body = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: o.color, roughness: 0.38, metalness: 0.08, flatShading: o.shape === 'pyramid' }));
       body.castShadow = true; body.receiveShadow = true;
       if (o.shape !== 'sphere') {
-        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28 }));
+        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), new THREE.LineBasicMaterial({ color: 0xEAEFF5, transparent: true, opacity: 0.22 }));
         body.add(edges);
       }
       const outline = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide }));
@@ -131,7 +131,7 @@ export class View3D {
   }
 
   /** Make the meshes match the scene model. state: { hover, selected, dragging, scaling } */
-  sync(scene, state) {
+  sync(scene, state, physics) {
     const live = new Set(scene.objects.map((o) => o.id));
     for (const [id, m] of this.meshes) if (!live.has(id)) { this.scene.remove(m.group); this.meshes.delete(id); }
     for (const o of scene.objects) {
@@ -147,14 +147,23 @@ export class View3D {
       m.group.matrix.set(R[0][0], R[0][1], R[0][2], R[0][3], R[1][0], R[1][1], R[1][2], R[1][3], R[2][0], R[2][1], R[2][2], R[2][3], 0, 0, 0, 1);
       m.group.matrixWorldNeedsUpdate = true;
       const body = m.group.userData.body;
+      if (body) {
+        const physicsBody = physics?.getBody(o.id);
+        if (physicsBody) body.scale.set(
+          physicsBody.strainScale[0],
+          physicsBody.strainScale[1],
+          physicsBody.strainScale[2],
+        );
+        else body.scale.set(1, 1, 1);
+      }
       if (body.material?.color && body.material.color.getHexString() !== o.color.slice(1).toLowerCase()) body.material.color.set(o.color);
       const outline = m.group.userData.outline;
       if (outline) {
         const sel = o.id === state.selected, hov = o.id === state.hover;
         outline.visible = sel || hov;
-        outline.material.color.set(sel ? (state.scaling ? 0x7ad7ff : state.dragging ? 0x6ee7a0 : 0xf5c26b) : 0xe8ecf6);
+        outline.material.color.set(sel ? (state.scaling ? 0x7EC4EE : state.dragging ? 0x6BCB9E : 0x4EA8DE) : 0x6BCB9E);
       }
-      if (body.material?.emissive) body.material.emissive.set(o.id === state.selected ? 0x1a2236 : 0x000000);
+      if (body.material?.emissive) body.material.emissive.set(o.id === state.selected ? 0x0F2433 : 0x000000);
     }
   }
   setRing(pos) { this.ring.visible = !!pos; if (pos) { this.ring.position.set(pos[0], 0.03, pos[1]); this.ring.scale.setScalar(1 + 0.06 * Math.sin(this.time * 4)); } }

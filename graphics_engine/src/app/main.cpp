@@ -77,8 +77,8 @@ int64_t wallMs() {
 }
 
 ImVec4 rgba(float r, float g, float b, float a = 1.f) { return {r, g, b, a}; }
-const ImVec4 kGreen = rgba(0.30f, 0.85f, 0.50f), kAmber = rgba(1.f, 0.70f, 0.20f), kRed = rgba(0.95f, 0.35f, 0.35f),
-             kGrey = rgba(0.55f, 0.58f, 0.65f), kBlue = rgba(0.35f, 0.62f, 1.f), kText = rgba(0.92f, 0.94f, 0.98f);
+const ImVec4 kGreen = rgba(0.420f, 0.796f, 0.620f), kAmber = rgba(0.878f, 0.624f, 0.353f), kRed = rgba(0.886f, 0.427f, 0.471f),
+             kGrey = rgba(0.604f, 0.647f, 0.706f), kBlue = rgba(0.306f, 0.659f, 0.871f), kText = rgba(0.918f, 0.937f, 0.961f);
 
 void applyTheme(float scale) {
     ImGuiStyle& s = ImGui::GetStyle();
@@ -90,24 +90,24 @@ void applyTheme(float scale) {
     ImVec4* c = s.Colors;
     c[ImGuiCol_Text] = kText;
     c[ImGuiCol_TextDisabled] = kGrey;
-    c[ImGuiCol_WindowBg] = rgba(0.075f, 0.085f, 0.12f, 0.93f);
-    c[ImGuiCol_PopupBg] = rgba(0.09f, 0.10f, 0.14f, 0.98f);
-    c[ImGuiCol_Border] = rgba(0.22f, 0.25f, 0.34f, 0.8f);
-    c[ImGuiCol_FrameBg] = rgba(0.13f, 0.15f, 0.21f);
-    c[ImGuiCol_FrameBgHovered] = rgba(0.18f, 0.21f, 0.30f);
-    c[ImGuiCol_FrameBgActive] = rgba(0.22f, 0.26f, 0.37f);
-    c[ImGuiCol_TitleBg] = c[ImGuiCol_TitleBgActive] = c[ImGuiCol_TitleBgCollapsed] = rgba(0.075f, 0.085f, 0.12f, 0.95f);
-    c[ImGuiCol_Button] = rgba(0.17f, 0.30f, 0.60f);
-    c[ImGuiCol_ButtonHovered] = rgba(0.23f, 0.40f, 0.78f);
-    c[ImGuiCol_ButtonActive] = rgba(0.30f, 0.50f, 0.95f);
-    c[ImGuiCol_Header] = rgba(0.16f, 0.19f, 0.28f);
-    c[ImGuiCol_HeaderHovered] = rgba(0.22f, 0.27f, 0.40f);
-    c[ImGuiCol_HeaderActive] = rgba(0.27f, 0.33f, 0.48f);
+    c[ImGuiCol_WindowBg] = rgba(0.133f, 0.157f, 0.192f, 0.94f);
+    c[ImGuiCol_PopupBg] = rgba(0.153f, 0.180f, 0.220f, 0.98f);
+    c[ImGuiCol_Border] = rgba(0.196f, 0.231f, 0.282f, 0.95f);
+    c[ImGuiCol_FrameBg] = rgba(0.180f, 0.212f, 0.259f);
+    c[ImGuiCol_FrameBgHovered] = rgba(0.220f, 0.259f, 0.314f);
+    c[ImGuiCol_FrameBgActive] = rgba(0.255f, 0.302f, 0.369f);
+    c[ImGuiCol_TitleBg] = c[ImGuiCol_TitleBgActive] = c[ImGuiCol_TitleBgCollapsed] = rgba(0.133f, 0.157f, 0.192f, 0.96f);
+    c[ImGuiCol_Button] = rgba(0.220f, 0.390f, 0.520f);
+    c[ImGuiCol_ButtonHovered] = rgba(0.265f, 0.510f, 0.680f);
+    c[ImGuiCol_ButtonActive] = rgba(0.306f, 0.659f, 0.871f);
+    c[ImGuiCol_Header] = rgba(0.180f, 0.212f, 0.259f);
+    c[ImGuiCol_HeaderHovered] = rgba(0.220f, 0.259f, 0.314f);
+    c[ImGuiCol_HeaderActive] = rgba(0.255f, 0.302f, 0.369f);
     c[ImGuiCol_SliderGrab] = kBlue;
-    c[ImGuiCol_SliderGrabActive] = rgba(0.55f, 0.76f, 1.f);
+    c[ImGuiCol_SliderGrabActive] = rgba(0.494f, 0.769f, 0.933f);
     c[ImGuiCol_CheckMark] = kBlue;
     c[ImGuiCol_PlotHistogram] = kBlue;
-    c[ImGuiCol_Separator] = rgba(0.22f, 0.25f, 0.34f);
+    c[ImGuiCol_Separator] = rgba(0.196f, 0.231f, 0.282f);
 }
 
 // ---- tiny drawing helpers --------------------------------------------------------------
@@ -685,10 +685,10 @@ void App::keyboard(double now) {
 // ---- UI ---------------------------------------------------------------------------------------
 void App::drawTopBar(ImDrawList* dl, double now) {
     float h = 46.f * uiScale_;
-    dl->AddRectFilled({0, 0}, {static_cast<float>(width_), h}, IM_COL32(14, 17, 26, 235));
-    dl->AddLine({0, h}, {static_cast<float>(width_), h}, IM_COL32(60, 68, 92, 255));
+    dl->AddRectFilled({0, 0}, {static_cast<float>(width_), h}, IM_COL32(34, 40, 49, 238));
+    dl->AddLine({0, h}, {static_cast<float>(width_), h}, IM_COL32(50, 59, 72, 255));
     float x = 16.f * uiScale_, y = 10.f * uiScale_;
-    dl->AddText({x, y + 1}, IM_COL32(150, 190, 255, 255), "GestureSpace 3D");
+    dl->AddText({x, y + 1}, IM_COL32(78, 168, 222, 255), "GestureSpace 3D");
     x += ImGui::CalcTextSize("GestureSpace 3D").x + 22.f * uiScale_;
 
     bool alive = haveMsg_ && now - lastMsgTime_ < 1.5;
@@ -713,14 +713,14 @@ void App::drawTopBar(ImDrawList* dl, double now) {
     std::snprintf(right, sizeof right, "%.0f fps   input %.0f ms", 1000.0 / std::max(frameMs_, 1.0), latencyMs_ + frameMs_);
     float rw = ImGui::CalcTextSize(right).x;
     float rx = static_cast<float>(width_) - rw - 16.f * uiScale_ - (showPanel_ ? 0.f : 0.f);
-    dl->AddText({rx, y + 3}, IM_COL32(150, 158, 178, 255), right);
+    dl->AddText({rx, y + 3}, IM_COL32(154, 165, 180, 255), right);
 }
 
 void App::drawBottomBar(double now) {
     float h = 34.f * uiScale_, y = height_ - h;
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    dl->AddRectFilled({0, y}, {static_cast<float>(width_), static_cast<float>(height_)}, IM_COL32(14, 17, 26, 235));
-    dl->AddLine({0, y}, {static_cast<float>(width_), y}, IM_COL32(60, 68, 92, 255));
+    dl->AddRectFilled({0, y}, {static_cast<float>(width_), static_cast<float>(height_)}, IM_COL32(34, 40, 49, 238));
+    dl->AddLine({0, y}, {static_cast<float>(width_), y}, IM_COL32(50, 59, 72, 255));
     std::string a = ctl_.actionLabel();
     if (ctl_.state() == State::Hover && ctl_.hoverId() >= 0) {
         if (const Object* o = scene_.find(ctl_.hoverId())) a = std::string("Pinch to grab the ") + shapeName(o->shape);
@@ -728,18 +728,18 @@ void App::drawBottomBar(double now) {
     {
         Icon ic = ctl_.state() == State::Dragging ? Icon::Drag : (ctl_.state() == State::Hover && ctl_.hoverId() >= 0) ? Icon::Pinch
                 : ctl_.state() == State::Idle ? Icon::Hand : Icon::Pointer;
-        drawIcon(dl, ic, {28.f * uiScale_, y + h * 0.5f}, 11.f * uiScale_, IM_COL32(150, 190, 255, 255));
+        drawIcon(dl, ic, {28.f * uiScale_, y + h * 0.5f}, 11.f * uiScale_, IM_COL32(78, 168, 222, 255));
     }
-    dl->AddText({50.f * uiScale_, y + 7.f * uiScale_}, ctl_.state() == State::TrackingLost ? IM_COL32(255, 120, 110, 255) : IM_COL32(235, 240, 250, 255), a.c_str());
+    dl->AddText({50.f * uiScale_, y + 7.f * uiScale_}, ctl_.state() == State::TrackingLost ? IM_COL32(226, 109, 120, 255) : IM_COL32(234, 239, 245, 255), a.c_str());
     const char* hint = "F1 help   Space mode   Ctrl+Z undo   1-6 add   Tab select   F2 screenshot   F5 record";
-    dl->AddText({static_cast<float>(width_) - ImGui::CalcTextSize(hint).x - 16.f * uiScale_, y + 7.f * uiScale_}, IM_COL32(130, 138, 160, 255), hint);
+    dl->AddText({static_cast<float>(width_) - ImGui::CalcTextSize(hint).x - 16.f * uiScale_, y + 7.f * uiScale_}, IM_COL32(154, 165, 180, 255), hint);
     if (ctl_.toastAge() < 2.2f && !ctl_.toast().empty()) {
         float a01 = ctl_.toastAge() > 1.7f ? (2.2f - ctl_.toastAge()) / 0.5f : 1.f;
         ImVec2 ts = ImGui::CalcTextSize(ctl_.toast().c_str());
         float cx = width_ * 0.5f, cy = y - 46.f * uiScale_;
-        dl->AddRectFilled({cx - ts.x / 2 - 18, cy - 10}, {cx + ts.x / 2 + 18, cy + ts.y + 10}, IM_COL32(30, 40, 70, static_cast<int>(235 * a01)), 18.f);
-        dl->AddRect({cx - ts.x / 2 - 18, cy - 10}, {cx + ts.x / 2 + 18, cy + ts.y + 10}, IM_COL32(90, 130, 220, static_cast<int>(255 * a01)), 18.f);
-        dl->AddText({cx - ts.x / 2, cy}, IM_COL32(240, 245, 255, static_cast<int>(255 * a01)), ctl_.toast().c_str());
+        dl->AddRectFilled({cx - ts.x / 2 - 18, cy - 10}, {cx + ts.x / 2 + 18, cy + ts.y + 10}, IM_COL32(34, 40, 49, static_cast<int>(240 * a01)), 18.f);
+        dl->AddRect({cx - ts.x / 2 - 18, cy - 10}, {cx + ts.x / 2 + 18, cy + ts.y + 10}, IM_COL32(78, 168, 222, static_cast<int>(220 * a01)), 18.f);
+        dl->AddText({cx - ts.x / 2, cy}, IM_COL32(234, 239, 245, static_cast<int>(255 * a01)), ctl_.toast().c_str());
     }
 }
 
@@ -748,12 +748,12 @@ void App::drawHandCursor(double now) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     ImVec2 p(frame_.cursor.x * width_, frame_.cursor.y * height_);
     State st = ctl_.state();
-    ImU32 col = !ctl_.active() ? IM_COL32(150, 158, 178, 255)
-              : st == State::Dragging ? IM_COL32(80, 230, 130, 255)
-              : st == State::TrackingLost ? IM_COL32(255, 110, 100, 255)
-              : ctl_.hoverId() >= 0 ? IM_COL32(255, 200, 80, 255) : IM_COL32(255, 255, 255, 255);
+    ImU32 col = !ctl_.active() ? IM_COL32(154, 165, 180, 255)
+              : st == State::Dragging ? IM_COL32(107, 203, 158, 255)
+              : st == State::TrackingLost ? IM_COL32(226, 109, 120, 255)
+              : ctl_.hoverId() >= 0 ? IM_COL32(107, 203, 158, 255) : IM_COL32(234, 239, 245, 255);
     float r = (22.f - 12.f * msg_.pinchStrength) * uiScale_;
-    dl->AddCircleFilled(p, r, IM_COL32(255, 255, 255, 25), 32);
+    dl->AddCircleFilled(p, r, IM_COL32(234, 239, 245, 26), 32);
     dl->AddCircle(p, r, col, 32, 3.f);
     dl->AddCircleFilled(p, 4.f * uiScale_, col);
     auto arc = [&](float prog, ImU32 c, const char* label) {
@@ -762,26 +762,26 @@ void App::drawHandCursor(double now) {
         dl->PathStroke(c, 0, 4.f);
         dl->AddText({p.x + r + 14, p.y - 8}, c, label);
     };
-    arc(ctl_.activationProgress(), IM_COL32(110, 220, 255, 255), "Starting...");
-    arc(ctl_.deactivationProgress(), IM_COL32(255, 160, 90, 255), "Leaving mode...");
-    arc(ctl_.undoProgress(), IM_COL32(255, 220, 120, 255), "Undo");
-    arc(ctl_.redoProgress(), IM_COL32(255, 220, 120, 255), "Redo");
-    arc(dwellProgress_, IM_COL32(90, 230, 150, 255), "Click");
-    if (!ctl_.menuOpen() && ctl_.menuProgress() > 0.f) arc(ctl_.menuProgress(), IM_COL32(190, 150, 255, 255), "Hold for menu");
+    arc(ctl_.activationProgress(), IM_COL32(78, 168, 222, 255), "Starting...");
+    arc(ctl_.deactivationProgress(), IM_COL32(224, 159, 90, 255), "Leaving mode...");
+    arc(ctl_.undoProgress(), IM_COL32(224, 159, 90, 255), "Undo");
+    arc(ctl_.redoProgress(), IM_COL32(224, 159, 90, 255), "Redo");
+    arc(dwellProgress_, IM_COL32(107, 203, 158, 255), "Click");
+    if (!ctl_.menuOpen() && ctl_.menuProgress() > 0.f) arc(ctl_.menuProgress(), IM_COL32(78, 168, 222, 255), "Hold for menu");
     if (ctl_.menuOpen()) {
         ImVec2 c(ctl_.menuCenter().x * width_, ctl_.menuCenter().y * height_);
         float R = 78.f * uiScale_;
-        dl->AddCircleFilled(c, R + 30.f * uiScale_, IM_COL32(12, 16, 28, 150), 48);
-        dl->AddCircle(c, ctl_.menuCenter().x >= 0 ? 0.05f * height_ : 0.f, IM_COL32(120, 130, 160, 120), 32, 2.f);  // dead zone
+        dl->AddCircleFilled(c, R + 30.f * uiScale_, IM_COL32(24, 28, 34, 180), 48);
+        dl->AddCircle(c, ctl_.menuCenter().x >= 0 ? 0.05f * height_ : 0.f, IM_COL32(154, 165, 180, 120), 32, 2.f);  // dead zone
         const char* names[4] = {"Colour", "Duplicate", "Delete", "Close"};
         ImVec2 off[4] = {{0, -R}, {R, 0}, {0, R}, {-R, 0}};
         for (int i = 0; i < 4; ++i) {
             bool on = ctl_.menuChoice() == i;
             ImVec2 q(c.x + off[i].x, c.y + off[i].y);
             ImVec2 ts = ImGui::CalcTextSize(names[i]);
-            ImU32 fill = on ? (i == 2 ? IM_COL32(220, 70, 70, 245) : IM_COL32(70, 130, 255, 245)) : IM_COL32(32, 40, 64, 235);
+            ImU32 fill = on ? (i == 2 ? IM_COL32(226, 109, 120, 245) : IM_COL32(78, 168, 222, 245)) : IM_COL32(34, 40, 49, 240);
             dl->AddRectFilled({q.x - ts.x / 2 - 14, q.y - ts.y / 2 - 8}, {q.x + ts.x / 2 + 14, q.y + ts.y / 2 + 8}, fill, 14.f);
-            dl->AddText({q.x - ts.x / 2, q.y - ts.y / 2}, IM_COL32(245, 248, 255, 255), names[i]);
+            dl->AddText({q.x - ts.x / 2, q.y - ts.y / 2}, on && i != 2 ? IM_COL32(18, 22, 28, 255) : IM_COL32(234, 239, 245, 255), names[i]);
         }
     }
 }
@@ -795,22 +795,22 @@ void App::drawHandView() {
     ImVec2 p = ImGui::GetCursorScreenPos();
     float cw = w - 2 * ImGui::GetStyle().WindowPadding.x, ch = cw * 0.62f;
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(p, {p.x + cw, p.y + ch}, IM_COL32(10, 12, 18, 255), 6.f);
+    dl->AddRectFilled(p, {p.x + cw, p.y + ch}, IM_COL32(24, 28, 34, 255), 6.f);
     bool alive = haveMsg_ && ImGui::GetTime() - lastMsgTime_ < 1.0;
-    ImU32 col = msg_.gesture == Gesture::Pinch ? IM_COL32(255, 200, 80, 255) : IM_COL32(110, 200, 255, 255);
+    ImU32 col = msg_.gesture == Gesture::Pinch ? IM_COL32(107, 203, 158, 255) : IM_COL32(78, 168, 222, 255);
     if (alive) {
         for (const auto& hand : msg_.landmarks) {
             auto pt = [&](int i) { return ImVec2(p.x + hand[i].x * cw, p.y + hand[i].y * ch); };
             for (auto& b : kBones) dl->AddLine(pt(b[0]), pt(b[1]), col, 2.f);
-            for (int i = 0; i < 21; ++i) dl->AddCircleFilled(pt(i), 2.5f, IM_COL32(255, 255, 255, 255));
+            for (int i = 0; i < 21; ++i) dl->AddCircleFilled(pt(i), 2.5f, IM_COL32(234, 239, 245, 255));
         }
     }
     if (!alive) {
         const char* t = "No vision engine";
-        dl->AddText({p.x + (cw - ImGui::CalcTextSize(t).x) / 2, p.y + ch / 2 - 8}, IM_COL32(130, 138, 160, 255), t);
+        dl->AddText({p.x + (cw - ImGui::CalcTextSize(t).x) / 2, p.y + ch / 2 - 8}, IM_COL32(154, 165, 180, 255), t);
     } else if (msg_.landmarks.empty()) {
         const char* t = "Show your hand";
-        dl->AddText({p.x + (cw - ImGui::CalcTextSize(t).x) / 2, p.y + ch / 2 - 8}, IM_COL32(130, 138, 160, 255), t);
+        dl->AddText({p.x + (cw - ImGui::CalcTextSize(t).x) / 2, p.y + ch / 2 - 8}, IM_COL32(154, 165, 180, 255), t);
     }
     ImGui::Dummy({cw, ch});
     if (alive && msg_.cameraOk) {
@@ -829,53 +829,53 @@ void App::drawOverlays(double now) {
     if (tutorial_.hasCursorTarget()) {  // the glowing ring of the "move the pointer" lesson
         ImVec2 q(tutorial_.cursorTarget().x * width_, tutorial_.cursorTarget().y * height_);
         float pulse = 1.f + 0.08f * static_cast<float>(std::sin(now * 4.0));
-        dl->AddCircle(q, 46.f * uiScale_ * pulse, IM_COL32(100, 240, 150, 255), 40, 4.f);
-        dl->AddCircle(q, 30.f * uiScale_ * pulse, IM_COL32(100, 240, 150, 110), 40, 2.f);
+        dl->AddCircle(q, 46.f * uiScale_ * pulse, IM_COL32(107, 203, 158, 255), 40, 4.f);
+        dl->AddCircle(q, 30.f * uiScale_ * pulse, IM_COL32(107, 203, 158, 115), 40, 2.f);
         if (tutorial_.stepProgress() > 0.f) {
             dl->PathArcTo(q, 54.f * uiScale_, -kPi / 2, -kPi / 2 + 2 * kPi * tutorial_.stepProgress(), 40);
-            dl->PathStroke(IM_COL32(255, 255, 255, 255), 0, 4.f);
+            dl->PathStroke(IM_COL32(234, 239, 245, 255), 0, 4.f);
         }
     }
     auto card = [&](float w, float h) {
         ImGui::GetBackgroundDrawList();  // keep ordering simple
-        dl->AddRectFilled({cx - w / 2, cy - h / 2}, {cx + w / 2, cy + h / 2}, IM_COL32(12, 16, 28, 240), 14.f);
-        dl->AddRect({cx - w / 2, cy - h / 2}, {cx + w / 2, cy + h / 2}, IM_COL32(90, 130, 220, 255), 14.f, 0, 2.f);
+        dl->AddRectFilled({cx - w / 2, cy - h / 2}, {cx + w / 2, cy + h / 2}, IM_COL32(34, 40, 49, 242), 14.f);
+        dl->AddRect({cx - w / 2, cy - h / 2}, {cx + w / 2, cy + h / 2}, IM_COL32(50, 59, 72, 255), 14.f, 0, 2.f);
     };
     bool alive = haveMsg_ && now - lastMsgTime_ < 1.5;
     if (alive && msg_.calibrating) {
         float w = 560.f * uiScale_, h = 150.f * uiScale_;
         card(w, h);
-        dl->AddText({cx - w / 2 + 28, cy - h / 2 + 20}, IM_COL32(150, 190, 255, 255), "Calibration");
-        dl->AddText({cx - w / 2 + 28, cy - h / 2 + 52}, IM_COL32(240, 245, 255, 255), msg_.status.c_str());
+        dl->AddText({cx - w / 2 + 28, cy - h / 2 + 20}, IM_COL32(78, 168, 222, 255), "Calibration");
+        dl->AddText({cx - w / 2 + 28, cy - h / 2 + 52}, IM_COL32(234, 239, 245, 255), msg_.status.c_str());
         float bx = cx - w / 2 + 28, by = cy + h / 2 - 36, bw = w - 56;
-        dl->AddRectFilled({bx, by}, {bx + bw, by + 10}, IM_COL32(40, 48, 70, 255), 5.f);
-        dl->AddRectFilled({bx, by}, {bx + bw * msg_.calibrationProgress, by + 10}, IM_COL32(90, 170, 255, 255), 5.f);
+        dl->AddRectFilled({bx, by}, {bx + bw, by + 10}, IM_COL32(50, 59, 72, 255), 5.f);
+        dl->AddRectFilled({bx, by}, {bx + bw * msg_.calibrationProgress, by + 10}, IM_COL32(78, 168, 222, 255), 5.f);
     } else if (!haveMsg_ && now < 25.0 && !tutorial_.active() && !visionRunning() && scene_.selected < 0 && !showHelp_ && !study_.running() && !rec_.playing()) {
         float w = 600.f * uiScale_, h = 150.f * uiScale_;
         cx = (width_ - (showPanel_ ? 330.f * uiScale_ : 0.f)) * 0.5f;
         cy = 92.f * uiScale_ + h / 2;
         card(w, h);
-        dl->AddText({cx - w / 2 + 26, cy - h / 2 + 18}, IM_COL32(150, 190, 255, 255), "Welcome to GestureSpace 3D");
-        dl->AddText({cx - w / 2 + 26, cy - h / 2 + 52}, IM_COL32(240, 245, 255, 255), "Mouse: drag objects, right-drag to orbit, wheel to zoom.");
-        dl->AddText({cx - w / 2 + 26, cy - h / 2 + 78}, IM_COL32(240, 245, 255, 255), "Hands: hand tracking starts by itself. Allow camera access if asked.");
-        dl->AddText({cx - w / 2 + 26, cy - h / 2 + 110}, IM_COL32(130, 138, 160, 255), "Press F1 for help.");
+        dl->AddText({cx - w / 2 + 26, cy - h / 2 + 18}, IM_COL32(78, 168, 222, 255), "Welcome to GestureSpace 3D");
+        dl->AddText({cx - w / 2 + 26, cy - h / 2 + 52}, IM_COL32(234, 239, 245, 255), "Mouse: drag objects, right-drag to orbit, wheel to zoom.");
+        dl->AddText({cx - w / 2 + 26, cy - h / 2 + 78}, IM_COL32(234, 239, 245, 255), "Hands: hand tracking starts by itself. Allow camera access if asked.");
+        dl->AddText({cx - w / 2 + 26, cy - h / 2 + 110}, IM_COL32(154, 165, 180, 255), "Press F1 for help.");
     } else if (alive && !msg_.cameraOk) {
         float w = 520.f * uiScale_, h = 90.f * uiScale_;
         card(w, h);
-        dl->AddText({cx - w / 2 + 28, cy - 20}, IM_COL32(255, 160, 140, 255), "No camera found. Check that it is connected and not in use.");
-        dl->AddText({cx - w / 2 + 28, cy + 6}, IM_COL32(180, 188, 208, 255), "You can keep working with the mouse and keyboard.");
+        dl->AddText({cx - w / 2 + 28, cy - 20}, IM_COL32(226, 109, 120, 255), "No camera found. Check that it is connected and not in use.");
+        dl->AddText({cx - w / 2 + 28, cy + 6}, IM_COL32(154, 165, 180, 255), "You can keep working with the mouse and keyboard.");
     }
     if (rec_.playing()) {
         float w = 240.f * uiScale_, x = cx - w / 2, y = 62.f * uiScale_;
-        dl->AddRectFilled({x, y}, {x + w, y + 8}, IM_COL32(40, 48, 70, 255), 4.f);
-        dl->AddRectFilled({x, y}, {x + w * rec_.progress(), y + 8}, IM_COL32(90, 170, 255, 255), 4.f);
+        dl->AddRectFilled({x, y}, {x + w, y + 8}, IM_COL32(50, 59, 72, 255), 4.f);
+        dl->AddRectFilled({x, y}, {x + w * rec_.progress(), y + 8}, IM_COL32(78, 168, 222, 255), 4.f);
     }
     if (study_.hasTarget()) {
         // label for the 3D ring
         glm::vec4 c = cam_.proj() * cam_.view() * glm::vec4(study_.targetPosition(), 1.f);
         if (c.w > 0) {
             ImVec2 s((c.x / c.w * 0.5f + 0.5f) * width_, (0.5f - c.y / c.w * 0.5f) * height_ - 40.f * uiScale_);
-            dl->AddText({s.x - 26, s.y}, IM_COL32(110, 240, 150, 255), "TARGET");
+            dl->AddText({s.x - 26, s.y}, IM_COL32(107, 203, 158, 255), "TARGET");
         }
     }
 }
@@ -1268,8 +1268,8 @@ void App::drawTutorialCard(double now) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImVec2 p = ImGui::GetCursorScreenPos();
     float box = 78.f * uiScale_;
-    dl->AddRectFilled(p, {p.x + box, p.y + box}, IM_COL32(24, 34, 62, 255), 12.f);
-    drawIcon(dl, info.icon, {p.x + box / 2, p.y + box / 2}, box * 0.33f, IM_COL32(130, 190, 255, 255));
+    dl->AddRectFilled(p, {p.x + box, p.y + box}, IM_COL32(24, 28, 34, 255), 12.f);
+    drawIcon(dl, info.icon, {p.x + box / 2, p.y + box / 2}, box * 0.33f, IM_COL32(78, 168, 222, 255));
     ImGui::Dummy({box, box});
     ImGui::SameLine();
     ImGui::BeginGroup();
@@ -1283,7 +1283,7 @@ void App::drawTutorialCard(double now) {
     ImVec2 d = ImGui::GetCursorScreenPos();
     for (int i = 0; i < kLessonCount; ++i)
         dl->AddCircleFilled({d.x + 8.f * uiScale_ + i * 20.f * uiScale_, d.y + 8.f * uiScale_}, 5.f * uiScale_,
-                            i < step ? IM_COL32(90, 230, 150, 255) : i == step ? IM_COL32(120, 180, 255, 255) : IM_COL32(60, 68, 92, 255));
+                            i < step ? IM_COL32(107, 203, 158, 255) : i == step ? IM_COL32(78, 168, 222, 255) : IM_COL32(50, 59, 72, 255));
     ImGui::Dummy({1.f, 18.f * uiScale_});
     if (tutorial_.onLastStep()) {
         if (ImGui::Button("Start using GestureSpace", {-1, 44.f * uiScale_})) endTutorial(true);
@@ -1309,9 +1309,9 @@ void App::drawNotices(double now) {
     for (const auto& n : notes) {
         ImVec2 ts = ImGui::CalcTextSize(n.c_str());
         ImVec2 a(14.f * uiScale_, y), b(a.x + ts.x + 28.f * uiScale_, y + ts.y + 12.f * uiScale_);
-        dl->AddRectFilled(a, b, IM_COL32(70, 50, 12, 235), 16.f);
-        dl->AddRect(a, b, IM_COL32(255, 180, 60, 255), 16.f);
-        dl->AddText({a.x + 14.f * uiScale_, a.y + 6.f * uiScale_}, IM_COL32(255, 225, 160, 255), n.c_str());
+        dl->AddRectFilled(a, b, IM_COL32(49, 38, 27, 238), 16.f);
+        dl->AddRect(a, b, IM_COL32(224, 159, 90, 255), 16.f);
+        dl->AddText({a.x + 14.f * uiScale_, a.y + 6.f * uiScale_}, IM_COL32(247, 216, 178, 255), n.c_str());
         y += ts.y + 20.f * uiScale_;
     }
 }

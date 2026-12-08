@@ -116,7 +116,7 @@ Renderer::~Renderer() {
 
 void Renderer::beginFrame(int w, int h) {
     glViewport(0, 0, w, h);
-    glClearColor(0.10f, 0.12f, 0.17f, 1.f);
+    glClearColor(0.094f, 0.110f, 0.133f, 1.f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
@@ -159,10 +159,10 @@ void Renderer::drawScene(const gs::Scene& scene, const gs::Camera& cam, int hove
     for (const auto& o : scene.objects) {
         bool sel = o.id == scene.selected, hov = o.id == hoverId;
         if (!sel && !hov) continue;
-        glm::vec4 c(0.95f, 0.97f, 1.f, 1.f);                          // hover: white
-        if (sel) c = {1.f, 0.64f, 0.18f, 1.f};                          // selected: amber
-        if (sel && activeKind == Highlight::Dragging) c = {0.30f, 0.90f, 0.45f, 1.f};  // dragging: green
-        if (sel && activeKind == Highlight::Scaling) c = {0.30f, 0.80f, 1.f, 1.f};     // scaling: cyan
+        glm::vec4 c(0.420f, 0.796f, 0.620f, 1.f);                      // hover: muted sage-mint
+        if (sel) c = {0.306f, 0.659f, 0.871f, 1.f};                      // selected: calm cyan-blue
+        if (sel && activeKind == Highlight::Dragging) c = {0.420f, 0.796f, 0.620f, 1.f};  // dragging: sage-mint
+        if (sel && activeKind == Highlight::Scaling) c = {0.494f, 0.769f, 0.933f, 1.f};   // scaling: light cyan-blue
         glm::mat4 m = o.model() * glm::scale(glm::mat4(1.f), glm::vec3(sel ? 1.07f : 1.05f));
         glUniformMatrix4fv(uModel_, 1, GL_FALSE, glm::value_ptr(m));
         glUniform4fv(uColour_, 1, glm::value_ptr(c));
@@ -187,7 +187,7 @@ void Renderer::drawTargetRing(const gs::Camera& cam, glm::vec3 pos, double time)
     glm::mat4 m = glm::translate(glm::mat4(1.f), glm::vec3(pos.x, 0.03f, pos.z)) * glm::scale(glm::mat4(1.f), glm::vec3(0.9f * pulse, 1.f, 0.9f * pulse));
     glUniformMatrix4fv(uModel_, 1, GL_FALSE, glm::value_ptr(m));
     glUniform1i(uMode_, 1);
-    glUniform4f(uColour_, 0.35f, 0.95f, 0.55f, 1.f);
+    glUniform4f(uColour_, 0.420f, 0.796f, 0.620f, 1.f);
     glDisable(GL_CULL_FACE);
     draw(ring_);
     glEnable(GL_CULL_FACE);

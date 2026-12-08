@@ -11,7 +11,7 @@ uniform float uTime;
 out vec4 frag;
 
 const vec3 kLightDir = normalize(vec3(-0.45, 0.85, 0.35));
-const vec3 kSky = vec3(0.10, 0.12, 0.17);
+const vec3 kSky = vec3(0.094, 0.110, 0.133);
 
 float gridLine(vec2 p, float spacing, float width) {
     vec2 g = abs(fract(p / spacing - 0.5) - 0.5) / fwidth(p / spacing);
@@ -27,12 +27,12 @@ void main() {
     }
     if (uMode == 2) {
         float r = length(vWorld.xz);
-        vec3 base = mix(vec3(0.155, 0.175, 0.23), vec3(0.085, 0.095, 0.13), smoothstep(2.0, 16.0, r));
-        float g = gridLine(vWorld.xz, 1.0, 1.1) * 0.10 + gridLine(vWorld.xz, 5.0, 1.4) * 0.14;
+        vec3 base = mix(vec3(0.133, 0.157, 0.192), vec3(0.094, 0.110, 0.133), smoothstep(2.0, 16.0, r));
+        float g = gridLine(vWorld.xz, 1.0, 1.1) * 0.09 + gridLine(vWorld.xz, 5.0, 1.4) * 0.14;
         // The workspace boundary the objects are confined to.
         vec2 b = abs(vWorld.xz) - vec2(7.6, 5.6);
         float edge = 1.0 - clamp(min(abs(max(b.x, b.y)) / fwidth(max(b.x, b.y)), 1.0) , 0.0, 1.0);
-        vec3 col = base + vec3(g) + vec3(0.25, 0.45, 0.9) * edge * 0.5 * step(max(b.x, b.y), 0.05);
+        vec3 col = base + vec3(g) + vec3(0.306, 0.659, 0.871) * edge * 0.45 * step(max(b.x, b.y), 0.05);
         float fade = smoothstep(26.0, 8.0, r);
         frag = vec4(mix(kSky, col, fade), 1.0);
         return;
@@ -48,7 +48,7 @@ void main() {
     // Soft stripes in object space make rotation easy to see on every shape.
     float stripe = smoothstep(0.42, 0.5, abs(fract(vLocal.x * 2.2) - 0.5));
     vec3 albedo = mix(uColour.rgb, uColour.rgb * 0.82, stripe * 0.55);
-    vec3 col = albedo * (0.22 * hemi + 0.85 * diff) + vec3(spec) + vec3(0.5, 0.65, 1.0) * rim;
+    vec3 col = albedo * (0.24 * hemi + 0.82 * diff) + vec3(spec) + vec3(0.45, 0.72, 0.90) * rim;
     col += uColour.rgb * uGlow * (0.18 + 0.07 * sin(uTime * 6.0));
     frag = vec4(col, 1.0);
 }
