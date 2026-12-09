@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0
+
+- New: separate **friction, bounciness and elasticity** controls and a linked **mass and density** pair for the selected shape. Rigidity still sets sensible defaults; each control can override them, shows whether the value is automatic or custom, and explains the effect in words (for example the percentage of drop height a ball rebounds to)
+- New: **simulation controls**: pause and resume (Space), Reset to the last arrangement you placed, and Replay
+- New: **impact rings** show where things collide, sized by how hard and coloured differently for soft contacts; the engine reports each impact
+- Fixed: bounciness had no effect, because the solver cancelled every rebound; restitution is now applied as a target speed in all solver iterations
+- Fixed: tumbling from collisions was discarded every frame; bodies now visibly rotate and the scene follows, while angles you set yourself still take effect
+- Tests: ten new physics tests (rebound height, sliding distance, mass in collisions, density, elasticity recovery, overrides, impacts, pause, tipping, old files)
+
 ## 1.7.0
 
 - New: **gesture accuracy test** (web: Settings, or the command palette). Practice phase, then scored tries in random order; results show accuracy with 95% Wilson intervals, class-balanced accuracy, per-gesture bars, a confusion matrix, a Borg CR10 effort rating and a CSV export. `evaluation/analyse_accuracy.py` summarises the CSVs

@@ -1288,3 +1288,23 @@ input[type="range"] {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .btn:active { transform: none; }
 }
+
+/* ---------- physical properties and simulation controls ---------- */
+.props { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 6px; min-width: 0; }
+.prop { display: grid; gap: 4px; min-width: 0; }
+.prop label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; font-weight: 600; font-size: 13px; color: var(--text-primary); }
+.prop output { color: var(--text-secondary); font-weight: 500; font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.prop input[type="range"] { width: 100%; accent-color: var(--accent-primary); min-height: 28px; }
+.prop .hint, .props > .hint { font-size: 12px; color: var(--text-secondary); min-height: 16px; margin: 0; }
+.props .btn { white-space: normal; line-height: 1.25; padding: 8px 12px; min-height: 36px; font-size: 12.5px; }
+.props .stepper input[type="number"] { min-width: 0; width: 84px; }
+#card-rigidity { flex-shrink: 0; }
+.sim { display: grid; gap: 8px; margin-top: 12px; padding: 10px; border-radius: var(--r-lg); background: var(--bg-secondary); border: 1px solid var(--border-default); min-width: 0; }
+.sim-state { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+.sim-state i { width: 9px; height: 9px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px var(--success-soft); animation: simpulse 1.6s ease-in-out infinite; }
+.sim-state[data-state="paused"] i { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-soft); animation: none; border-radius: 2px; }
+.sim-state b { color: var(--text-primary); }
+@keyframes simpulse { 50% { opacity: .4; } }
+.row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.row3 .btn { padding: 0 8px; min-height: 40px; }
+@media (prefers-reduced-motion: reduce) { .sim-state i { animation: none; } }

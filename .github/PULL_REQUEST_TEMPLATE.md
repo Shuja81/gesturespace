@@ -4,7 +4,7 @@
 
 ## How it was tested
 
-- [ ] `node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs`
+- [ ] `node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs web/tests/physics.test.mjs`
 - [ ] `python -m pytest tests/python` (if the vision engine changed)
 - [ ] C++ tests (if the desktop app changed)
 - [ ] Tried it in a browser or the desktop app (describe below)

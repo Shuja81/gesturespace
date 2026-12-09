@@ -78,3 +78,85 @@ test('puzzle levels restart and scores are calculated', () => {
   assert.equal(result.score, 1000);
   assert.equal(result.stars, 3);
 });
+
+import { qFromEuler, qToEuler } from '../js/physics.js';
+
+const settle = (w, seconds) => { for (let i = 0; i < seconds * 60; i++) w.step(1 / 60); };
+const drop = (opts) => { const w = new PhysicsWorld(); const b = w.addBody({ id: 1, shape: 'sphere', x: 0, y: 3, z: 0, ...opts }); return { w, b }; };
+
+test('bounciness really changes the rebound height', () => {
+  const peaks = [0.05, 0.6, 0.9].map((r) => {
+    const { w, b } = drop({ rigidity: 100, restitution: r });
+    let hit = false, peak = 0;
+    for (let i = 0; i < 60 * 4; i++) { w.step(1 / 60); if (b.v[1] > 0.5) hit = true; if (hit) peak = Math.max(peak, b.p[1]); }
+    return peak;
+  });
+  assert.ok(peaks[0] < peaks[1] && peaks[1] < peaks[2], peaks.join(' < '));
+  assert.ok(peaks[2] > 1.2, 'a very bouncy ball rebounds clearly');
+});
+test('friction decides how far a pushed box slides', () => {
+  const dist = (mu) => {
+    const w = new PhysicsWorld(); const b = w.addBody({ id: 1, shape: 'cube', x: 0, y: 0.5, z: 0, rigidity: 100, friction: mu });
+    settle(w, 0.3); b.v[0] = 4; b.wake(); const x0 = b.p[0]; settle(w, 3); return b.p[0] - x0;
+  };
+  const slippery = dist(0.05), grippy = dist(1.2);
+  assert.ok(slippery > grippy * 1.5, `${slippery} vs ${grippy}`);
+});
+test('mass changes the outcome of a collision: a heavy block barely notices a light one', () => {
+  const hit = (heavy) => {
+    const w = new PhysicsWorld();
+    const a = w.addBody({ id: 1, shape: 'cube', x: -1.5, y: 0.5, z: 0, rigidity: 100, mass: 1, friction: 0.1 });
+    const b = w.addBody({ id: 2, shape: 'cube', x: 0.2, y: 0.5, z: 0, rigidity: 100, mass: heavy, friction: 0.1 });
+    a.v[0] = 5; settle(w, 0.6); return b.v[0];
+  };
+  assert.ok(hit(1) > hit(20) * 2, 'the light target flies off faster');
+});
+test('density and mass are tied through volume', () => {
+  const b = new PhysicsBody({ id: 1, shape: 'cube', mass: 2 });
+  const d = b.density; b.setDensity(d * 2);
+  assert.ok(Math.abs(b.mass - 4) < 1e-9);
+  assert.equal(new PhysicsBody({ id: 2, isStatic: true }).density, Infinity);
+});
+test('elasticity makes a squashed soft body recover faster, rigidity 100 never deforms', () => {
+  const recovery = (el) => {
+    const w = new PhysicsWorld(); const b = w.addBody({ id: 1, shape: 'cube', x: 0, y: 0.5, z: 0, rigidity: 10, elasticity: el });
+    settle(w, 0.5); b.strainScale = [1.25, 0.6, 1.25]; b.updateGeometry(); b.wake(); settle(w, 0.4);
+    return Math.abs(b.strainScale[1] - 1);
+  };
+  assert.ok(recovery(1) < recovery(0.05), 'rubber is back closer to shape than putty');
+  const { w, b } = drop({ shape: 'cube', rigidity: 100 }); settle(w, 3);
+  assert.deepEqual(b.strainScale, [1, 1, 1]);
+});
+test('overrides can be cleared so the body follows rigidity again', () => {
+  const b = new PhysicsBody({ id: 1, shape: 'cube', rigidity: 90, friction: 0.1 });
+  assert.equal(b.material.friction, 0.1);
+  assert.ok(b.setOverride('friction', null) && b.material.friction > 0.5);
+  assert.equal(b.setOverride('nonsense', 1), false);
+});
+test('collisions are reported, and a paused world does not move', () => {
+  const { w, b } = drop({ rigidity: 100 });
+  settle(w, 2); const hits = w.drainImpacts();
+  assert.ok(hits.length > 0 && hits[0].speed > 1 && w.drainImpacts().length === 0);
+  const w2 = new PhysicsWorld(); const c = w2.addBody({ id: 1, shape: 'cube', y: 4 }); w2.paused = true; settle(w2, 1);
+  assert.equal(c.p[1], 4);
+});
+test('an off-centre hit makes a box turn, and the angle round-trips to the scene', () => {
+  const w = new PhysicsWorld();
+  const a = w.addBody({ id: 1, shape: 'cube', x: 0, y: 0.5, z: 0, rigidity: 100, isStatic: true });
+  const b = w.addBody({ id: 2, shape: 'cube', x: 0.9, y: 3, z: 0, rigidity: 100, mass: 1 });
+  settle(w, 2);
+  const e = qToEuler(b.q); assert.ok(Math.abs(e[2]) > 1.2 && b.p[0] > 1.2, `it tipped off the edge and came to rest on its side: ${e}`);
+  for (const [y, p, r] of [[0.4, 0.2, -0.3], [-2, -0.5, 1.1], [3, 0.9, 0]]) {
+    const e = qToEuler(qFromEuler(y, p, r)), q2 = qFromEuler(...e), q1 = qFromEuler(y, p, r);
+    assert.ok(Math.abs(Math.abs(q1.reduce((s, v, i) => s + v * q2[i], 0)) - 1) < 1e-9);
+  }
+  assert.ok(a.isStatic);
+});
+test('scene objects carry the overrides, clamp them and accept old files without them', () => {
+  const s = new Scene(); const o = s.find(s.add('cube', 0, 0, '#ffffff'));
+  assert.equal(o.friction, null);
+  o.friction = 9; o.restitution = -2; o.elasticity = 'x'; s.clamp(o);
+  assert.equal(o.friction, 1.5); assert.equal(o.restitution, 0); assert.equal(o.elasticity, null);
+  const s2 = new Scene(); s2.fromJSON({ version: 1, selected: -1, nextId: 2, objects: [{ id: 1, shape: 'cube', x: 0, y: 0.5, z: 0, yaw: 0, scale: 1, color: '#ffffff' }] });
+  assert.equal(s2.objects[0].friction, null);
+});

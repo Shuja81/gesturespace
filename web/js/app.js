@@ -8,7 +8,7 @@ import { Tutorial, LESSONS } from './tutorial.js';
 import { ViewerView } from './viewer.js';
 import { AccuracyTest, TEST_GESTURES, INSTRUCTIONS, OBSERVED, label as gestureLabel } from './accuracy.js';
 import { PEN_COLOURS } from './viewer-core.js';
-import { PhysicsWorld, qFromEuler } from './physics.js';
+import { PhysicsWorld, qFromEuler, qToEuler } from './physics.js';
 import { rigidityMeta } from './rigidity.js';
 import { PuzzleManager, LEVELS, GAME_MODES } from './puzzles.js';
 
@@ -91,7 +91,7 @@ function edit(key, fn) {  // coalesce bursts of the same edit into one undo step
   fn();
   afterEdit();
 }
-function afterEdit() { ctl.sceneReplaced(); syncPhysicsFromScene(); scheduleSave(); }
+function afterEdit() { ctl.sceneReplaced(); syncPhysicsFromScene(); scheduleSave(); simBaseline = scene.snapshot(); }
 
 // ---------------------------------------------------------------- scene actions
 const sel = () => scene.find(scene.selected);
@@ -159,16 +159,20 @@ function syncPhysicsFromScene() {
         sz: o.sz,
         half: o.half,
         mass: o.mass,
+        friction: o.friction, restitution: o.restitution, elasticity: o.elasticity,
         rigidity: o.rigidity ?? 85,
         rigidityLocked: !!o.rigidityLocked,
       });
     } else {
       body.setRigidity(o.rigidity ?? body.rigidity);
       body.setMass(o.mass ?? body.mass);
+      for (const k of ['friction', 'restitution', 'elasticity']) body.setOverride(k, o[k]);
       body.rigidityLocked = !!o.rigidityLocked;
-      if (!ctl.dragging || scene.selected !== o.id) {
-        body.q = qFromEuler(o.yaw || 0, o.pitch || 0, o.roll || 0);
-      }
+      // The scene's angles are the user's; the body's orientation is the physics'. Adopt the scene's only when the user changed them.
+      const last = body.lastEuler;
+      const edited = !last || Math.abs((o.yaw || 0) - last[0]) > 1e-4 || Math.abs((o.pitch || 0) - last[1]) > 1e-4 || Math.abs((o.roll || 0) - last[2]) > 1e-4;
+      if (edited || (ctl.dragging && scene.selected === o.id)) { body.q = qFromEuler(o.yaw || 0, o.pitch || 0, o.roll || 0); body.w = [0, 0, 0]; body.wake(); }
+      if (simPaused) { body.p = [o.x, o.y, o.z]; body.prevP = [...body.p]; body.v = [0, 0, 0]; body.updateAABB(); }
     }
   }
 }
@@ -388,7 +392,7 @@ function updateUI(res, fps) {
 
   // inspector, buttons (only when something changed)
   const o = sel();
-  const key = JSON.stringify([scene.selected, o && [o.color, o.scale.toFixed(2), o.yaw.toFixed(2), o.shape, o.rigidity ?? 85, o.mass ?? 1, o.rigidityLocked ? 1 : 0, ...['x', 'y', 'z', 'pitch', 'roll', 'sx', 'sy', 'sz', 'shear'].map((k) => (o[k] ?? 0).toFixed(2))], history.canUndo, history.canRedo, presetIdx, scene.objects.length]);
+  const key = JSON.stringify([scene.selected, o && [o.color, o.scale.toFixed(2), o.yaw.toFixed(2), o.shape, o.rigidity ?? 85, o.mass ?? 1, o.friction, o.restitution, o.elasticity, o.rigidityLocked ? 1 : 0, ...['x', 'y', 'z', 'pitch', 'roll', 'sx', 'sy', 'sz', 'shear'].map((k) => (o[k] ?? 0).toFixed(2))], history.canUndo, history.canRedo, presetIdx, scene.objects.length]);
   if (key !== uiKey) {
     uiKey = key;
     $('#obj-empty').hidden = !!o; $('#obj-panel').hidden = !o;
@@ -408,6 +412,7 @@ function updateUI(res, fps) {
       const tierEl = $('#rigidity-tier');
       if (tierEl) { tierEl.textContent = o.rigidityLocked ? `${meta.label} (Locked)` : meta.label; tierEl.dataset.tier = meta.tier; }
       $('#mass-input').value = String(o.mass ?? 1);
+      showProps(o);
     }
     const ss = $('#status-scene');
     if (ss) ss.textContent = `${scene.objects.length} object${scene.objects.length === 1 ? '' : 's'}${o ? ` · Selected: ${o.shape}` : ''}`;
@@ -498,14 +503,19 @@ function tick() {
   } else if (physics.grab.active) {
     physics.grab.release(physics.getBody(physics.grab.grabbedId));
   }
+  physics.paused = simPaused;
   physics.step(dt);
-  for (const o of scene.objects) {
+  for (const hit of physics.drainImpacts()) showImpact(hit);
+  if (!simPaused) for (const o of scene.objects) {
     const body = physics.getBody(o.id);
     if (!body) continue;
     if (ctl.dragging && scene.selected === o.id) { o.y = body.p[1]; continue; }
     o.x = body.p[0];
     o.y = body.p[1];
     o.z = body.p[2];
+    const e = qToEuler(body.q);  // tumbling from collisions is shown, not discarded
+    o.yaw = e[0]; o.pitch = e[1]; o.roll = e[2];
+    body.lastEuler = e;
   }
   if (puzzle.active) {
     const result = puzzle.update(dt, physics);
@@ -527,7 +537,7 @@ function tick() {
   view.sync(scene, { hover: ctl.dragging ? -1 : ctl.hover, selected: scene.selected, dragging: ctl.dragging && !ctl.draggingCamera, scaling: ctl.scaling }, physics);
   view.render(now);
   updateUI(res, fpsEMA);
-  if (ctl.stats.commits !== lastCommits) { lastCommits = ctl.stats.commits; if (puzzle.active) puzzle.recordMove(); scheduleSave(); }
+  if (ctl.stats.commits !== lastCommits) { lastCommits = ctl.stats.commits; simBaseline = scene.snapshot(); if (puzzle.active) puzzle.recordMove(); scheduleSave(); }
 }
 let lastCommits = 0;
 
@@ -614,6 +624,7 @@ function onKey(e) {
     if ($('#app').classList.contains('show-inspector')) { toggleInspector(false); return; }
   }
   if (viewMode === 'viewer') { viewerKey(e, ctrl); return; }
+  if (e.key === ' ' && !ctrl && viewMode !== 'game' && t.tagName !== 'BUTTON') { e.preventDefault(); $('#sim-toggle').click(); return; }
   if (ctrl) {
     const k = e.key.toLowerCase();
     if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
@@ -820,6 +831,38 @@ $('#rigidity-slider').addEventListener('input', (e) => {
   if (viewMode === 'game') renderGameObjects();
   scheduleSave();
 });
+// ---- physical properties and simulation controls
+let simPaused = false, simBaseline = null;
+const HINTS = {
+  friction: (v) => (v < 0.2 ? 'Very slippery, like ice: it slides a long way.' : v < 0.6 ? 'Moderate grip.' : v < 1 ? 'Grippy, like rubber on wood.' : 'Sticks hard; it barely slides.'),
+  bounce: (v) => `Rebounds to about ${Math.round(v * v * 100)}% of its drop height.`,
+  elastic: (v) => (v < 0.25 ? 'Putty: a dent stays for a while.' : v < 0.65 ? 'Springs back at a moderate pace.' : 'Rubber: it snaps back quickly.'),
+};
+function showProps(o) {
+  const b = physics.getBody(o.id);
+  if (!b) return;
+  const auto = (k) => o[k] === null || o[k] === undefined;
+  const set = (id, hint, v, key) => {
+    $(`#${id}`).value = String(v);
+    $(`#${id}-val`).textContent = `${(+v).toFixed(2)} ${auto(key) ? 'auto' : 'custom'}`;
+    $(`#${id}-hint`).textContent = HINTS[hint](v);
+  };
+  set('prop-friction', 'friction', b.material.friction, 'friction');
+  set('prop-bounce', 'bounce', b.material.restitution, 'restitution');
+  const el = o.elasticity ?? Math.min(1, Math.max(0, (b.material.recoveryRate - 1) / 13));
+  set('prop-elastic', 'elastic', el, 'elasticity');
+  $('#density-input').value = b.density.toFixed(2);
+  $('#prop-auto').disabled = auto('friction') && auto('restitution') && auto('elasticity');
+}
+function setProp(key, value) {
+  const o = sel();
+  if (!o) return toast('Select a shape first');
+  if (o.rigidityLocked) return toast('This object is locked for the puzzle');
+  o[key] = Number(value);
+  const b = physics.getBody(o.id);
+  if (b) b.setOverride(key, o[key]);
+  showProps(o); scheduleSave();
+}
 $('#mass-input').addEventListener('change', (e) => {
   const o = sel();
   if (!o) return toast('Select a shape first');
@@ -827,13 +870,51 @@ $('#mass-input').addEventListener('change', (e) => {
   e.target.value = String(o.mass);
   const body = physics.getBody(o.id);
   if (body) body.setMass(o.mass);
-  scheduleSave();
+  showProps(o); scheduleSave();
 });
-$('#physics-reset').addEventListener('click', () => {
-  syncPhysicsFromScene();
-  physics.wakeAll();
-  toast('Physics simulation reset');
+$('#density-input').addEventListener('change', (e) => {
+  const o = sel();
+  if (!o) return toast('Select a shape first');
+  const body = physics.getBody(o.id);
+  if (!body) return;
+  body.setDensity(Math.max(0.05, Math.min(50, Number(e.target.value) || 0.75)));
+  o.mass = body.mass;
+  $('#mass-input').value = String(+o.mass.toFixed(2));
+  showProps(o); scheduleSave();
 });
+$('#prop-friction').addEventListener('input', (e) => setProp('friction', e.target.value));
+$('#prop-bounce').addEventListener('input', (e) => setProp('restitution', e.target.value));
+$('#prop-elastic').addEventListener('input', (e) => setProp('elasticity', e.target.value));
+$('#prop-auto').addEventListener('click', () => {
+  const o = sel(); if (!o) return;
+  for (const k of ['friction', 'restitution', 'elasticity']) { o[k] = null; physics.getBody(o.id)?.setOverride(k, null); }
+  showProps(o); scheduleSave(); toast('Back to the values that rigidity implies');
+});
+function setSim(paused) {
+  simPaused = paused;
+  const st = $('#sim-state');
+  st.dataset.state = paused ? 'paused' : 'running';
+  st.lastElementChild.textContent = paused ? 'Paused' : 'Running';
+  $('#sim-toggle').textContent = paused ? 'Resume' : 'Pause';
+  $('#sim-toggle').setAttribute('aria-pressed', String(paused));
+}
+function restoreBaseline() {
+  if (!simBaseline) return false;
+  history.restore(scene, simBaseline);
+  physics.clear(); ctl.sceneReplaced(); syncPhysicsFromScene();
+  view.clearImpacts?.();
+  return true;
+}
+$('#sim-toggle').addEventListener('click', () => { setSim(!simPaused); toast(simPaused ? 'Simulation paused' : 'Simulation running'); });
+$('#sim-reset').addEventListener('click', () => { if (restoreBaseline()) { setSim(true); toast('Back to the last arrangement. Press Resume or Replay'); } });
+$('#sim-replay').addEventListener('click', () => { if (restoreBaseline()) { setSim(false); toast('Replaying'); } });
+// An impact ring shows where two things hit, sized by how hard. Soft shapes also visibly squash (see the deformation).
+function showImpact(hit) {
+  const bodyA = hit.a === null ? null : physics.getBody(hit.a), bodyB = physics.getBody(hit.b);
+  const soft = Math.max(bodyA?.material.squeezeFactor ?? 0, bodyB?.material.squeezeFactor ?? 0);
+  view.addImpact?.(hit.point, Math.min(1, hit.speed / 6), soft);
+  if (hit.speed > 2.5) chirp(160 + Math.min(300, hit.speed * 40));
+}
 $('#physics-debug').addEventListener('click', (e) => {
   physicsDebug = !physicsDebug;
   e.currentTarget.textContent = physicsDebug ? 'Debug on' : 'Debug off';

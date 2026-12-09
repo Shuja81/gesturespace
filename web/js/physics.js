@@ -55,6 +55,13 @@ export function qFromEuler(yaw = 0, pitch = 0, roll = 0) {
   const qy = [0, sy, 0, cy], qx = [sx, 0, 0, cx], qz = [0, 0, sz, cz];
   return qNormalize(qMul(qy, qMul(qx, qz)));
 }
+/** Inverse of qFromEuler: yaw, pitch and roll for the order Ry * Rx * Rz. */
+export function qToEuler(q) {
+  const ax = qToAxes(q), R = (i, j) => ax[j][i];
+  const pitch = Math.asin(Math.max(-1, Math.min(1, -R(1, 2))));
+  if (Math.abs(R(1, 2)) > 0.9999) return [Math.atan2(-R(2, 0), R(0, 0)), pitch, 0];  // looking straight up or down
+  return [Math.atan2(R(0, 2), R(2, 2)), pitch, Math.atan2(R(1, 0), R(1, 1))];
+}
 export function qToAxes(q) {
   return [qRotateVec(q, [1, 0, 0]), qRotateVec(q, [0, 1, 0]), qRotateVec(q, [0, 0, 1])];
 }
@@ -100,7 +107,9 @@ export class PhysicsBody {
 
     this.rigidity = clampRigidity(opts.rigidity ?? (this.isStatic ? 100 : 85));
     this.rigidityLocked = !!opts.rigidityLocked;
-    this.material = mapRigidityToPhysics(this.rigidity);
+    // Optional overrides of what rigidity would imply. null means "follow rigidity".
+    this.overrides = { friction: opts.friction ?? null, restitution: opts.restitution ?? null, elasticity: opts.elasticity ?? null };
+    this.refreshMaterial();
 
     // Deformation state: strainScale multiplies rest half-extents smoothly under load/squeeze.
     this.strainScale = [1, 1, 1];
@@ -138,8 +147,36 @@ export class PhysicsBody {
     const clamped = clampRigidity(r, this.rigidity);
     if (Math.abs(clamped - this.rigidity) > 1e-4) this.wake();
     this.rigidity = clamped;
-    this.material = mapRigidityToPhysics(this.rigidity);
+    this.refreshMaterial();
   }
+
+  /** Rigidity sets the defaults; friction, bounciness and elasticity may then be set independently. */
+  refreshMaterial() {
+    const m = mapRigidityToPhysics(this.rigidity), o = this.overrides;
+    if (o.friction !== null) m.friction = clamp(o.friction, 0, 1.5);
+    if (o.restitution !== null) m.restitution = clamp(o.restitution, 0, 0.95);
+    if (o.elasticity !== null) {
+      // Elasticity is how fast and how fully a deformed body springs back: low is putty, high is rubber.
+      const e = clamp(o.elasticity, 0, 1);
+      m.recoveryRate = 1 + 13 * e;
+      m.damping = 0.9 - 0.7 * e;
+    }
+    this.material = m;
+  }
+
+  /** Set one override (or null to follow rigidity again). Returns true when something changed. */
+  setOverride(key, value) {
+    if (!(key in this.overrides)) return false;
+    const v = value === null || value === undefined || !Number.isFinite(+value) ? null : +value;
+    if (this.overrides[key] === v) return false;
+    this.overrides[key] = v; this.refreshMaterial(); this.wake();
+    return true;
+  }
+
+  /** Volume of the undeformed box, so density and mass are tied together. */
+  get volume() { const h = this.restHalf(); return 8 * h[0] * h[1] * h[2]; }
+  get density() { return this.isStatic ? Infinity : this.mass / Math.max(this.volume, 1e-6); }
+  setDensity(d) { if (!this.isStatic) this.setMass(d * this.volume); }
 
   setMass(m) {
     if (this.isStatic) return;
@@ -602,7 +639,12 @@ export class PhysicsWorld {
     this.alpha = 1;
     this.stepCount = 0;
     this.lastContacts = []; // for PhysicsDebugRenderer
+    this.paused = false;
+    this.impacts = [];      // collisions this frame, for visual feedback: {point, speed, a, b}
   }
+
+  /** Take the impact events recorded since the last call. */
+  drainImpacts() { const out = this.impacts; this.impacts = []; return out; }
 
   clear() {
     this.bodies.clear();
@@ -643,6 +685,7 @@ export class PhysicsWorld {
   }
 
   step(frameDt) {
+    if (this.paused) { this.alpha = 1; return; }
     const clampedDt = clamp(frameDt, 0, 0.05);
     this.accumulator += clampedDt;
     let steps = 0;
@@ -802,9 +845,12 @@ export class PhysicsWorld {
         const rv = vSub(vb, va);
         const vn = vDot(rv, n);
 
-        const e = iter === 0 && vn < -0.9
-          ? Math.min(a ? a.material.restitution : 0.1, b.material.restitution)
-          : 0;
+        if (iter === 0 && vn < -1.0 && this.impacts.length < 24) {
+          this.impacts.push({ point: [...m.point], speed: -vn, a: a ? a.id : null, b: b.id });
+        }
+        // Bounce is a target separating speed fixed from the impact speed, so every iteration drives toward it
+        // (applying it only in the first would let the accumulated-impulse clamp cancel the rebound).
+        if (iter === 0) m.bounceV = vn < -0.9 ? Math.min(a ? a.material.restitution : 1, b.material.restitution) * -vn : 0;
 
         const raXn = a ? vCross(ra, n) : [0, 0, 0];
         const rbXn = b ? vCross(rb, n) : [0, 0, 0];
@@ -813,7 +859,7 @@ export class PhysicsWorld {
         const kN = invMa + invMb + angA + angB;
         if (kN < 1e-8) continue;
 
-        let jn = (-(1 + e) * vn) / kN;
+        let jn = ((m.bounceV || 0) - vn) / kN;
         // Soft compliance yields slightly on high-speed impacts
         const compliance = b.material.compliance * 0.12 + (a ? a.material.compliance * 0.12 : 0);
         jn /= (1 + compliance);

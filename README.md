@@ -112,7 +112,7 @@ The logic modules (`gestures.js`, `model.js`, `viewer-core.js`, `tutorial.js`) d
 ## Tests
 
 ```bash
-node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs   # web, Node 20+
+node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs web/tests/physics.test.mjs   # web, Node 20+
 python -m pip install pytest && python -m pytest tests/python      # vision engine
 cmake -S graphics_engine -B graphics_engine/build
 cmake --build graphics_engine/build --config Release

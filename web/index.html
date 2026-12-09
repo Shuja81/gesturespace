@@ -277,11 +277,24 @@
       <input id="rigidity-slider" type="range" min="0" max="100" value="85" aria-label="Object rigidity">
       <div class="rigidity-scale" aria-hidden="true"><span>0 Soft</span><span>50 Semi</span><span>100 Rigid</span></div>
       <p class="hint" id="rigidity-label">Rigid - solid body; supports weight and stacks stably</p>
-      <label class="stepper"><span>Mass (kg)</span><input id="mass-input" type="number" min="0.1" max="100" step="0.1" value="1"></label>
-      <div class="row2">
-        <button class="btn" id="physics-debug" type="button" aria-pressed="false">Debug off</button>
-        <button class="btn" id="physics-reset" type="button">Reset physics</button>
+      <div class="props" role="group" aria-label="Physical properties of the selected shape">
+        <label class="stepper"><span>Mass (kg)</span><input id="mass-input" type="number" min="0.1" max="100" step="0.1" value="1"></label>
+        <label class="stepper"><span>Density</span><input id="density-input" type="number" min="0.05" max="50" step="0.05" value="0.75"></label>
+        <p class="hint" id="density-hint">Mass and density are linked: density is mass divided by the shape's volume.</p>
+        <div class="prop"><label for="prop-friction">Friction <output id="prop-friction-val">0.6</output></label><input id="prop-friction" type="range" min="0" max="1.5" step="0.05" value="0.6"><p class="hint" id="prop-friction-hint"></p></div>
+        <div class="prop"><label for="prop-bounce">Bounciness <output id="prop-bounce-val">0.1</output></label><input id="prop-bounce" type="range" min="0" max="0.95" step="0.05" value="0.1"><p class="hint" id="prop-bounce-hint"></p></div>
+        <div class="prop"><label for="prop-elastic">Elasticity <output id="prop-elastic-val">0.5</output></label><input id="prop-elastic" type="range" min="0" max="1" step="0.05" value="0.5"><p class="hint" id="prop-elastic-hint"></p></div>
+        <button class="btn" id="prop-auto" type="button">Reset friction, bounce and elasticity to match rigidity</button>
       </div>
+      <div class="sim" role="group" aria-label="Simulation controls">
+        <span class="sim-state" id="sim-state" data-state="running"><i></i><b>Running</b></span>
+        <div class="row3">
+          <button class="btn" id="sim-toggle" type="button" aria-pressed="false" title="Pause or resume the physics (Space)">Pause</button>
+          <button class="btn" id="sim-reset" type="button" title="Put everything back where you last placed it and pause">Reset</button>
+          <button class="btn primary" id="sim-replay" type="button" title="Put everything back and run it again">Replay</button>
+        </div>
+      </div>
+      <div class="row2"><button class="btn" id="physics-debug" type="button" aria-pressed="false">Debug off</button></div>
     </section>
 
     <!-- 3. Transform -->

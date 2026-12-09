@@ -40,7 +40,7 @@ Where it helps: following a recipe with floury hands, reading plans or manuals i
 | `js/physics.js` | Fixed-timestep rigid/soft-body physics, contacts, grabbing and deformation |
 | `js/rigidity.js` | Centralized rigidity 0–100 to physical parameter mapping |
 | `js/puzzles.js` | Puzzle levels, validation, progression and scoring |
-| `tests/engine.test.mjs` | `node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs` |
+| `tests/engine.test.mjs` | `node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs web/tests/physics.test.mjs` |
 
 Design decisions and their sources: `documentation/research/WEB_UI_DESIGN_RESEARCH.md` and `REAL_WORLD_PROJECTS.md`.
 

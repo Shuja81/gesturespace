@@ -240,7 +240,31 @@ export class View3D {
     }
   }
 
-  render(time) { this.time = time; this.renderer.render(this.scene, this.camera); }
+  /** A ring that expands and fades where two things hit. strength 0..1 sets size; soft contacts glow warmer than hard ones. */
+  addImpact(point, strength = 0.5, softness = 0) {
+    this.impacts = this.impacts || [];
+    if (this.impacts.length >= 16) this.removeImpact(this.impacts.shift());
+    const mat = new THREE.MeshBasicMaterial({ color: softness > 0.4 ? 0xF5C26B : 0x8AA4FF, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false });
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 40), mat);
+    mesh.position.set(point[0], Math.max(0.03, point[1]), point[2]);
+    mesh.renderOrder = 10;
+    this.scene.add(mesh);
+    this.impacts.push({ mesh, born: this.time || 0, size: 0.35 + 0.9 * Math.min(1, Math.max(0, strength)) });
+  }
+  removeImpact(i) { this.scene.remove(i.mesh); i.mesh.geometry.dispose(); i.mesh.material.dispose(); }
+  clearImpacts() { (this.impacts || []).forEach((i) => this.removeImpact(i)); this.impacts = []; }
+  updateImpacts(time) {
+    if (!this.impacts?.length) return;
+    this.impacts = this.impacts.filter((i) => {
+      const age = (time - i.born) / 450;  // time is in milliseconds
+      if (age >= 1) { this.removeImpact(i); return false; }
+      i.mesh.scale.setScalar(i.size * (0.4 + age));
+      i.mesh.material.opacity = 0.9 * (1 - age);
+      i.mesh.quaternion.copy(this.camera.quaternion);  // always faces the viewer
+      return true;
+    });
+  }
+  render(time) { this.time = time; this.updateImpacts(time); this.renderer.render(this.scene, this.camera); }
   screenshot() { this.renderer.render(this.scene, this.camera); return this.canvas.toDataURL('image/png'); }
 }
 
