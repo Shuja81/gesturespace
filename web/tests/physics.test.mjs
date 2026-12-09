@@ -160,3 +160,34 @@ test('scene objects carry the overrides, clamp them and accept old files without
   const s2 = new Scene(); s2.fromJSON({ version: 1, selected: -1, nextId: 2, objects: [{ id: 1, shape: 'cube', x: 0, y: 0.5, z: 0, yaw: 0, scale: 1, color: '#ffffff' }] });
   assert.equal(s2.objects[0].friction, null);
 });
+
+import { MATERIAL_PRESETS } from '../js/physics.js';
+test('every material preset is within the allowed ranges', () => {
+  for (const [k, m] of Object.entries(MATERIAL_PRESETS)) {
+    assert.ok(m.rigidity >= 0 && m.rigidity <= 100 && m.friction >= 0 && m.friction <= 1.5 && m.restitution >= 0 && m.restitution <= 0.95 && m.elasticity >= 0 && m.elasticity <= 1 && m.density > 0, k);
+  }
+});
+test('presets behave differently: rubber bounces, clay and steel do not, jelly squashes more than steel', () => {
+  const bounce = (name) => {
+    const m = MATERIAL_PRESETS[name]; const w = new PhysicsWorld();
+    const b = w.addBody({ id: 1, shape: 'sphere', x: 0, y: 3, z: 0, rigidity: m.rigidity, friction: m.friction, restitution: m.restitution, elasticity: m.elasticity });
+    let hit = false, peak = 0;
+    for (let i = 0; i < 240; i++) { w.step(1 / 60); if (b.v[1] > 0.5) hit = true; if (hit) peak = Math.max(peak, b.p[1]); }
+    return peak;
+  };
+  assert.ok(bounce('rubber') > 1.5 && bounce('clay') < 0.3 && bounce('steel') < bounce('rubber'));
+  const squash = (name) => {
+    const m = MATERIAL_PRESETS[name]; const w = new PhysicsWorld();
+    w.addBody({ id: 1, shape: 'cube', x: 0, y: 0.7, z: 0, rigidity: m.rigidity, elasticity: m.elasticity });
+    const heavy = w.addBody({ id: 2, shape: 'cube', x: 0, y: 2.5, z: 0, rigidity: 100, mass: 20 });
+    let lo = 1; for (let i = 0; i < 180; i++) { w.step(1 / 60); lo = Math.min(lo, w.getBody(1).strainScale[1]); }
+    return lo;
+  };
+  assert.ok(squash('jelly') < squash('steel') - 0.05, `${squash('jelly')} vs ${squash('steel')}`);
+});
+test('slow motion really slows the world, and an invalid scale is clamped', () => {
+  const fall = (scale) => { const w = new PhysicsWorld(); w.timeScale = scale; const b = w.addBody({ id: 1, shape: 'cube', y: 5, z: 0, x: 0 }); for (let i = 0; i < 30; i++) w.step(1 / 60); return 5 - b.p[1]; };
+  assert.ok(fall(0.25) < fall(1) * 0.3);
+  assert.ok(fall(-5) > 0 && fall(NaN) > 0, 'a NaN scale falls back to normal speed');
+  const w = new PhysicsWorld(); w.step(NaN); const b = w.addBody({ id: 1, shape: 'cube', y: 5, x: 0, z: 0 }); for (let i = 0; i < 30; i++) w.step(1 / 60); assert.ok(b.p[1] < 5, 'a NaN frame time does not freeze the world');
+});

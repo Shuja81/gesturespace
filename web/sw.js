@@ -1,5 +1,5 @@
 // Offline support: the app shell and the hand model are cached after the first visit.
-const CACHE = 'gestures-v9';
+const CACHE = 'gestures-v10';
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'js/app.js', 'js/rigidity.js', 'js/puzzles.js', 'js/physics.js', 'js/gestures.js', 'js/model.js', 'js/synthetic.js', 'js/tracker.js', 'js/tutorial.js', 'js/view3d.js', 'js/viewer.js', 'js/accuracy.js', 'js/viewer-core.js',
   'vendor/three/three.module.js', 'vendor/mediapipe/vision_bundle.mjs', 'vendor/mediapipe/vision_wasm_internal.js', 'vendor/mediapipe/vision_wasm_internal.wasm', 'models/hand_landmarker.task'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });

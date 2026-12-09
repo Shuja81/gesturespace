@@ -280,6 +280,7 @@
       <div class="props" role="group" aria-label="Physical properties of the selected shape">
         <label class="stepper"><span>Mass (kg)</span><input id="mass-input" type="number" min="0.1" max="100" step="0.1" value="1"></label>
         <label class="stepper"><span>Density</span><input id="density-input" type="number" min="0.05" max="50" step="0.05" value="0.75"></label>
+        <label class="stepper"><span>Material</span><select id="mat-preset" aria-label="Material preset"><option value="">Custom</option><option value="steel">Steel</option><option value="wood">Wood</option><option value="ice">Ice</option><option value="rubber">Rubber ball</option><option value="foam">Foam</option><option value="jelly">Jelly</option><option value="clay">Clay</option></select></label>
         <p class="hint" id="density-hint">Mass and density are linked: density is mass divided by the shape's volume.</p>
         <div class="prop"><label for="prop-friction">Friction <output id="prop-friction-val">0.6</output></label><input id="prop-friction" type="range" min="0" max="1.5" step="0.05" value="0.6"><p class="hint" id="prop-friction-hint"></p></div>
         <div class="prop"><label for="prop-bounce">Bounciness <output id="prop-bounce-val">0.1</output></label><input id="prop-bounce" type="range" min="0" max="0.95" step="0.05" value="0.1"><p class="hint" id="prop-bounce-hint"></p></div>
@@ -288,6 +289,7 @@
       </div>
       <div class="sim" role="group" aria-label="Simulation controls">
         <span class="sim-state" id="sim-state" data-state="running"><i></i><b>Running</b></span>
+        <label class="stepper"><span>Speed</span><select id="sim-speed" aria-label="Simulation speed"><option value="1">Normal</option><option value="0.5">Half</option><option value="0.25">Slow motion</option></select></label>
         <div class="row3">
           <button class="btn" id="sim-toggle" type="button" aria-pressed="false" title="Pause or resume the physics (Space)">Pause</button>
           <button class="btn" id="sim-reset" type="button" title="Put everything back where you last placed it and pause">Reset</button>

@@ -9,6 +9,17 @@ export const FIXED_DT = 1 / 120;
 export const MAX_SUBSTEPS = 6;
 export const DEFAULT_GRAVITY = -9.81;
 
+/** Named materials: one choice sets rigidity, friction, bounciness, elasticity and density together. */
+export const MATERIAL_PRESETS = Object.freeze({
+  steel:  { label: 'Steel',  rigidity: 100, friction: 0.45, restitution: 0.25, elasticity: 0.5,  density: 4.0 },
+  wood:   { label: 'Wood',   rigidity: 95,  friction: 0.55, restitution: 0.30, elasticity: 0.5,  density: 0.7 },
+  ice:    { label: 'Ice',    rigidity: 100, friction: 0.05, restitution: 0.15, elasticity: 0.5,  density: 0.9 },
+  rubber: { label: 'Rubber ball', rigidity: 70, friction: 1.1, restitution: 0.85, elasticity: 0.9, density: 1.1 },
+  foam:   { label: 'Foam',   rigidity: 12,  friction: 0.8,  restitution: 0.05, elasticity: 0.7,  density: 0.15 },
+  jelly:  { label: 'Jelly',  rigidity: 8,   friction: 0.6,  restitution: 0.30, elasticity: 0.95, density: 0.9 },
+  clay:   { label: 'Clay',   rigidity: 15,  friction: 0.9,  restitution: 0.0,  elasticity: 0.05, density: 1.6 },
+});
+
 // ---------------------------------------------------------------- vector & quaternion math
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const v3 = (x = 0, y = 0, z = 0) => [x, y, z];
@@ -640,6 +651,7 @@ export class PhysicsWorld {
     this.stepCount = 0;
     this.lastContacts = []; // for PhysicsDebugRenderer
     this.paused = false;
+    this.timeScale = 1;     // 1 = real time; 0.25 shows a collision in slow motion
     this.impacts = [];      // collisions this frame, for visual feedback: {point, speed, a, b}
   }
 
@@ -686,7 +698,8 @@ export class PhysicsWorld {
 
   step(frameDt) {
     if (this.paused) { this.alpha = 1; return; }
-    const clampedDt = clamp(frameDt, 0, 0.05);
+    const scale = Number.isFinite(this.timeScale) ? clamp(this.timeScale, 0.05, 2) : 1;
+    const clampedDt = Number.isFinite(frameDt) ? clamp(frameDt * scale, 0, 0.05) : 0;  // a bad value must never poison the accumulator
     this.accumulator += clampedDt;
     let steps = 0;
     while (this.accumulator >= FIXED_DT && steps < MAX_SUBSTEPS) {

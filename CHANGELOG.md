@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0
+
+- New: **material presets** (steel, wood, ice, rubber ball, foam, jelly, clay). One choice sets rigidity, friction, bounciness, elasticity and density together, so the rigid-versus-soft difference is one click away; any manual change switches the menu back to Custom
+- New: **simulation speed** (normal, half, slow motion) to watch a collision unfold
+- Fixed: a non-numeric frame time or time scale could freeze the physics world for good; both are now guarded
+- Tests: three more (preset ranges, preset behaviour, slow motion and bad values)
+
 ## 1.8.0
 
 - New: separate **friction, bounciness and elasticity** controls and a linked **mass and density** pair for the selected shape. Rigidity still sets sensible defaults; each control can override them, shows whether the value is automatic or custom, and explains the effect in words (for example the percentage of drop height a ball rebounds to)

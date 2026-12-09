@@ -8,7 +8,7 @@ import { Tutorial, LESSONS } from './tutorial.js';
 import { ViewerView } from './viewer.js';
 import { AccuracyTest, TEST_GESTURES, INSTRUCTIONS, OBSERVED, label as gestureLabel } from './accuracy.js';
 import { PEN_COLOURS } from './viewer-core.js';
-import { PhysicsWorld, qFromEuler, qToEuler } from './physics.js';
+import { PhysicsWorld, qFromEuler, qToEuler, MATERIAL_PRESETS } from './physics.js';
 import { rigidityMeta } from './rigidity.js';
 import { PuzzleManager, LEVELS, GAME_MODES } from './puzzles.js';
 
@@ -820,6 +820,7 @@ $('#rigidity-slider').addEventListener('input', (e) => {
   if (!o) return toast('Select a shape first');
   if (o.rigidityLocked) return toast('This object is locked for the puzzle');
   const value = Number(e.target.value);
+  if (e.isTrusted) $('#mat-preset').value = '';
   o.rigidity = value;
   const body = physics.getBody(o.id);
   if (body) body.setRigidity(value);
@@ -859,6 +860,7 @@ function setProp(key, value) {
   if (!o) return toast('Select a shape first');
   if (o.rigidityLocked) return toast('This object is locked for the puzzle');
   o[key] = Number(value);
+  $('#mat-preset').value = '';
   const b = physics.getBody(o.id);
   if (b) b.setOverride(key, o[key]);
   showProps(o); scheduleSave();
@@ -885,6 +887,25 @@ $('#density-input').addEventListener('change', (e) => {
 $('#prop-friction').addEventListener('input', (e) => setProp('friction', e.target.value));
 $('#prop-bounce').addEventListener('input', (e) => setProp('restitution', e.target.value));
 $('#prop-elastic').addEventListener('input', (e) => setProp('elasticity', e.target.value));
+$('#mat-preset').addEventListener('change', (e) => {
+  const o = sel(), m = MATERIAL_PRESETS[e.target.value];
+  if (!m) return;
+  if (!o) { e.target.value = ''; return toast('Select a shape first'); }
+  if (o.rigidityLocked) { e.target.value = ''; return toast('This object is locked for the puzzle'); }
+  Object.assign(o, { rigidity: m.rigidity, friction: m.friction, restitution: m.restitution, elasticity: m.elasticity });
+  const b = physics.getBody(o.id);
+  if (b) {
+    b.setRigidity(m.rigidity);
+    for (const k of ['friction', 'restitution', 'elasticity']) b.setOverride(k, o[k]);
+    b.setDensity(m.density); o.mass = b.mass;
+  }
+  $('#mass-input').value = String(+o.mass.toFixed(2));
+  $('#rigidity-slider').value = String(m.rigidity);
+  $('#rigidity-slider').dispatchEvent(new Event('input', { bubbles: true }));
+  e.target.value = Object.keys(MATERIAL_PRESETS).find((k) => MATERIAL_PRESETS[k] === m);
+  showProps(o); scheduleSave(); toast(`${m.label}: try dropping it`);
+});
+$('#sim-speed').addEventListener('change', (e) => { physics.timeScale = Number(e.target.value) || 1; toast(e.target.selectedOptions[0].textContent); });
 $('#prop-auto').addEventListener('click', () => {
   const o = sel(); if (!o) return;
   for (const k of ['friction', 'restitution', 'elasticity']) { o[k] = null; physics.getBody(o.id)?.setOverride(k, null); }
@@ -909,11 +930,17 @@ $('#sim-toggle').addEventListener('click', () => { setSim(!simPaused); toast(sim
 $('#sim-reset').addEventListener('click', () => { if (restoreBaseline()) { setSim(true); toast('Back to the last arrangement. Press Resume or Replay'); } });
 $('#sim-replay').addEventListener('click', () => { if (restoreBaseline()) { setSim(false); toast('Replaying'); } });
 // An impact ring shows where two things hit, sized by how hard. Soft shapes also visibly squash (see the deformation).
+const impactSeen = new Map();  // pair -> time of the last ring, so one landing makes one ring
 function showImpact(hit) {
+  if (hit.speed < 2.2) return;  // resting contact and small nudges are not collisions worth marking
+  const now = performance.now(), key = `${hit.a ?? 'f'}-${hit.b}`;
+  if (now - (impactSeen.get(key) ?? -1e9) < 600) return;
+  impactSeen.set(key, now);
+  if (impactSeen.size > 200) for (const [k, t] of impactSeen) if (now - t > 2000) impactSeen.delete(k);
   const bodyA = hit.a === null ? null : physics.getBody(hit.a), bodyB = physics.getBody(hit.b);
   const soft = Math.max(bodyA?.material.squeezeFactor ?? 0, bodyB?.material.squeezeFactor ?? 0);
-  view.addImpact?.(hit.point, Math.min(1, hit.speed / 6), soft);
-  if (hit.speed > 2.5) chirp(160 + Math.min(300, hit.speed * 40));
+  view.addImpact?.(hit.point, Math.min(1, hit.speed / 8), soft);
+  if (hit.speed > 3.5) chirp(160 + Math.min(300, hit.speed * 40));
 }
 $('#physics-debug').addEventListener('click', (e) => {
   physicsDebug = !physicsDebug;

@@ -243,7 +243,7 @@ export class View3D {
   /** A ring that expands and fades where two things hit. strength 0..1 sets size; soft contacts glow warmer than hard ones. */
   addImpact(point, strength = 0.5, softness = 0) {
     this.impacts = this.impacts || [];
-    if (this.impacts.length >= 16) this.removeImpact(this.impacts.shift());
+    if (this.impacts.length >= 6) this.removeImpact(this.impacts.shift());
     const mat = new THREE.MeshBasicMaterial({ color: softness > 0.4 ? 0xF5C26B : 0x8AA4FF, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false });
     const mesh = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 40), mat);
     mesh.position.set(point[0], Math.max(0.03, point[1]), point[2]);
