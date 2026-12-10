@@ -91,7 +91,19 @@ export class Profile {
 }
 
 /** points: 21 [x, y] pairs (already mirrored, 0..1). aspect = width / height. */
-export function extractFeatures(points, aspect = 4 / 3, th = { enter: 0.28, exit: 0.42 }) {
+/**
+ * How far the palm has turned about the forearm, like turning a key. In the image this barely moves the
+ * hand, so it is read from the metric 3D landmarks: the knuckle line (index to pinky) swings in the
+ * x-z plane. Folded to +-90 degrees, which also makes it the same for either hand.
+ */
+export function palmTurn(world) {
+  if (!world || world.length < 18) return 0;
+  const dx = world[17][0] - world[5][0], dz = world[17][2] - world[5][2];
+  if (Math.hypot(dx, dz) < 1e-4) return 0;
+  return Math.atan2(dz * Math.sign(dx || 1), Math.abs(dx));
+}
+
+export function extractFeatures(points, aspect = 4 / 3, th = { enter: 0.28, exit: 0.42 }, world = null) {
   const p = points.map(([x, y]) => [x * aspect, y]);
   const palm = Math.max(dist(p[WRIST], p[MIDDLE_MCP]), 1.2 * dist(p[INDEX_MCP], p[PINKY_MCP]), 1e-6);
   const extended = {};
@@ -105,7 +117,7 @@ export function extractFeatures(points, aspect = 4 / 3, th = { enter: 0.28, exit
   const x = 0.6 * points[WRIST][0] + 0.4 * kx, y = 0.6 * points[WRIST][1] + 0.4 * ky;
   return {
     x, y, palm, pinchRatio: ratio, pinchStrength: strength, extended,
-    roll: Math.atan2(p[MIDDLE_MCP][0] - p[WRIST][0], -(p[MIDDLE_MCP][1] - p[WRIST][1])),
+    roll: Math.atan2(p[MIDDLE_MCP][0] - p[WRIST][0], -(p[MIDDLE_MCP][1] - p[WRIST][1])) + palmTurn(world),
     indexReach: dist(p[INDEX_TIP], p[WRIST]) / palm,
   };
 }
@@ -177,8 +189,8 @@ export class GesturePipeline {
 
   /** hands: [{ points: [[x, y] x21], score }]; t in seconds; mirror flips x (selfie view). */
   process(hands, t, aspect = 4 / 3, mirror = true) {
-    hands = hands.slice(0, 2).map((h) => ({ ...h, points: mirror ? h.points.map(([x, y]) => [1 - x, y]) : h.points }));
-    const feats = hands.map((h) => extractFeatures(h.points, aspect, { enter: this.profile.pinchEnter, exit: this.profile.pinchExit }));
+    hands = hands.slice(0, 2).map((h) => ({ ...h, points: mirror ? h.points.map(([x, y]) => [1 - x, y]) : h.points, world: h.world && mirror ? h.world.map(([x, y, z]) => [-x, y, z]) : h.world }));
+    const feats = hands.map((h) => extractFeatures(h.points, aspect, { enter: this.profile.pinchEnter, exit: this.profile.pinchExit }, h.world));
     const pairs = [];
     this.slots.forEach((s, si) => { if (s.lastXY) feats.forEach((f, hi) => { const d = Math.hypot(f.x - s.lastXY[0], f.y - s.lastXY[1]); if (d < MAX_JUMP) pairs.push([d, si, hi]); }); });
     pairs.sort((a, b) => a[0] - b[0]);

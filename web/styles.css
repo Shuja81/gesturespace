@@ -1317,3 +1317,8 @@ input[type="range"] {
 .hand-menu .btn[aria-selected="true"] { border-color: var(--accent-primary); background: var(--accent-primary-soft); }
 input[type="range"].hand-hover, input[type="number"].hand-hover { outline: 3px solid var(--accent-primary); outline-offset: 4px; background: var(--accent-primary-soft); }
 .prop input[type="range"], #rigidity-slider { min-height: 36px; }
+
+.hand-dock { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; padding: 8px; background: var(--bg-panel); border: 1px solid var(--border-default); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); z-index: 5; max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; }
+.hand-dock[hidden] { display: none; }
+.hand-dock button { min-width: 88px; min-height: 56px; padding: 0 14px; font: inherit; font-size: 1rem; font-weight: 600; color: var(--text-primary); background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: 12px; cursor: pointer; }
+.hand-dock button.hand-hover { outline: 3px solid var(--accent-primary); background: var(--accent-primary-soft); }

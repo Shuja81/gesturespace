@@ -18,7 +18,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const params = new URLSearchParams(location.search);
 
 // ---------------------------------------------------------------- settings
-const DEFAULTS = { smoothing: 0.35, dwellOn: true, dwell: 1.0, mirror: true, pip: true, snap: false, keys: true, contrast: false, camera: '', seen: false, tutorialDone: false, profile: null, filterMode: 'oneeuro', pinch: 0.28, bigCursor: false };
+const DEFAULTS = { smoothing: 0.35, dwellOn: true, dwell: 0.7, mirror: true, pip: true, snap: false, keys: true, contrast: false, camera: '', seen: false, tutorialDone: false, profile: null, filterMode: 'oneeuro', pinch: 0.28, bigCursor: false };
 const store = {
   load() { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('gs.settings') || '{}') }; } catch { return { ...DEFAULTS }; } },
   save() { try { localStorage.setItem('gs.settings', JSON.stringify(settings)); } catch { /* private mode */ } },
@@ -238,6 +238,7 @@ function demoStart_() { if (tracker.running) stopCamera(); mode = 'demo'; demoSt
 function demoStop() { if (mode === 'demo') { mode = tracker.running ? 'camera' : 'mouse'; syncModeUI(); } }
 function syncModeUI() {
   $('#app').dataset.mode = mode;
+  $('#hand-dock').hidden = !(tracker.running || mode === 'demo');
   const camLabel = tracker.running ? 'Camera off' : 'Use camera';
   const demoLabel = mode === 'demo' ? 'Stop demo' : 'Watch demo';
   $('#btn-camera span').textContent = camLabel;
@@ -1023,6 +1024,17 @@ $('#help-lessons').addEventListener('click', () => { $('#dlg-help').close(); sta
 $('#size-minus').addEventListener('click', () => stepSize(1 / 1.15)); $('#size-plus').addEventListener('click', () => stepSize(1.15));
 $('#rot-minus').addEventListener('click', () => stepTurn(0.26)); $('#rot-plus').addEventListener('click', () => stepTurn(-0.26));
 $('#y-minus').addEventListener('click', () => stepLift(-0.35)); $('#y-plus').addEventListener('click', () => stepLift(0.35));
+$('#hand-dock').addEventListener('click', (e) => {
+  const act = e.target.closest('button')?.dataset.act, o = sel();
+  if (act === 'undo') { $('#btn-undo')?.click(); return; }
+  if (!o) { toast('Pinch a shape first, then use these'); return; }
+  if (act === 'turn-l') stepTurn(0.39);
+  else if (act === 'turn-r') stepTurn(-0.39);
+  else if (act === 'bigger') edit('size', () => { o.scale = Math.min(o.scale * 1.15, 3); });
+  else if (act === 'smaller') edit('size', () => { o.scale = Math.max(o.scale / 1.15, 0.3); });
+  else if (act === 'drop') { const b = physics.getBody(o.id); if (b) { b.v = [0, 0, 0]; b.wake(); } edit('drop', () => { o.y = o.y + 0.01; }); }
+  else if (act === 'copy') copySel();
+});
 $('#btn-copy').addEventListener('click', copySel); $('#btn-delete').addEventListener('click', removeSel);
 $('#btn-reset-camera').addEventListener('click', () => view.resetCamera());
 $$('.seg-btn').forEach((b) => b.addEventListener('click', () => setPreset(Number(b.dataset.preset))));

@@ -129,3 +129,17 @@ test('the effort rating is clamped and written to the CSV', () => {
   assert.ok(t.toCsv('P01', '', 6.5).includes(',6.5'));
 });
 function near(a, b, eps = 1e-9) { assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`); }
+
+import { palmTurn, extractFeatures } from '../js/gestures.js';
+test('turning the palm about the forearm is read from the 3D knuckle line', () => {
+  const flat = Array.from({ length: 21 }, () => [0, 0, 0]);
+  flat[5] = [-0.03, 0, 0]; flat[17] = [0.03, 0, 0];
+  assert.ok(Math.abs(palmTurn(flat)) < 1e-9, 'palm facing the camera: no turn');
+  const turned = flat.map((q) => [...q]); turned[5] = [-0.0212, 0, -0.0212]; turned[17] = [0.0212, 0, 0.0212];
+  assert.ok(Math.abs(Math.abs(palmTurn(turned)) - Math.PI / 4) < 1e-6, '45 degrees');
+  const other = flat.map((q) => [...q]); other[5] = [0.0212, 0, 0.0212]; other[17] = [-0.0212, 0, -0.0212];
+  assert.ok(Math.abs(palmTurn(other) - palmTurn(turned)) < 1e-6, 'same for either hand');
+  assert.equal(palmTurn(null), 0);
+  const pts = Array.from({ length: 21 }, (_, i) => [0.5 + (i % 5) * 0.01, 0.5 - i * 0.01]);
+  assert.ok(Math.abs(extractFeatures(pts, 1.33, undefined, turned).roll - extractFeatures(pts, 1.33).roll) > 0.5, 'the turn adds to the roll');
+});

@@ -183,6 +183,17 @@
       <button class="vp-btn" id="btn-reset-camera" type="button" title="Reset camera view">Reset view</button>
     </div>
 
+    <!-- Large targets for a hand: rest on one for a moment, or pinch it -->
+    <div class="hand-dock" id="hand-dock" data-for="3d" data-ui hidden aria-label="Hand controls">
+      <button type="button" data-act="turn-l">&#8630; Turn</button>
+      <button type="button" data-act="turn-r">Turn &#8631;</button>
+      <button type="button" data-act="bigger">Bigger</button>
+      <button type="button" data-act="smaller">Smaller</button>
+      <button type="button" data-act="drop">Drop</button>
+      <button type="button" data-act="copy">Copy</button>
+      <button type="button" data-act="undo">Undo</button>
+    </div>
+
     <div class="vw-empty" id="vw-empty" data-for="viewer" hidden data-ui>
       <svg class="ic big"><use href="#i-hand"/></svg>
       <h2>Look at pictures without touching anything</h2>

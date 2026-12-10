@@ -53,7 +53,7 @@ export class Tracker {
     const t0 = performance.now();
     const r = this.landmarker.detectForVideo(this.video, nowMs);
     this.inferenceMs = 0.9 * this.inferenceMs + 0.1 * (performance.now() - t0);
-    this.lastHands = (r.landmarks || []).map((pts, i) => ({ points: pts.map((p) => [p.x, p.y]), score: r.handednesses?.[i]?.[0]?.score ?? 1 }));
+    this.lastHands = (r.landmarks || []).map((pts, i) => ({ points: pts.map((p) => [p.x, p.y]), world: (r.worldLandmarks?.[i] || []).map((p) => [p.x, p.y, p.z]), score: r.handednesses?.[i]?.[0]?.score ?? 1 }));
     if (nowMs - this._probeAt > 500) { this._probeAt = nowMs; this.measureBrightness(); }
     return this.lastHands;
   }

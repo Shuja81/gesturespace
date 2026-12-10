@@ -172,7 +172,7 @@ export class History {
 }
 
 export const TUNE = {
-  reacquire: 0.35, rotateDead: 0.35, rotateGain: 1.2, followRate: 70, undoHold: 0.6, deselectTime: 0.3, deselectMove: 0.03,
+  reacquire: 0.35, rotateDead: 0.22, rotateGain: 1.5, followRate: 70, undoHold: 0.6, deselectTime: 0.3, deselectMove: 0.03,
 };
 const wrapUnit = (v) => { while (v > 1) v -= 2; while (v < -1) v += 2; return v; };
 

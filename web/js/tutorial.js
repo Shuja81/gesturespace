@@ -6,7 +6,7 @@ export const LESSONS = [
   { title: 'Move the pointer', text: 'Move your hand so the pointer sits inside the glowing ring.', mouse: 'Move the mouse onto the ring.', icon: 'pointer' },
   { title: 'Grab the cube', text: 'Touch your thumb and index finger together while the pointer is on the cube.', mouse: 'Press and hold the left button on the cube.', icon: 'pinch' },
   { title: 'Carry it', text: 'Keep pinching, move the cube onto the green ring, then open your fingers to let go.', mouse: 'Drag with the left button and release over the ring.', icon: 'drag' },
-  { title: 'Turn it', text: 'Pinch the cube and twist your wrist, like turning a key.', mouse: 'Select the cube and press Q or E.', icon: 'twist', optional: true },
+  { title: 'Turn it', text: 'Pinch the cube and turn your wrist, like turning a key. Tilting your hand works too.', mouse: 'Select the cube and press Q or E.', icon: 'twist', optional: true },
   { title: 'Undo', text: 'Made a mistake? Hold a thumbs-up for a moment to undo the last move.', mouse: 'Press Ctrl+Z.', icon: 'undo' },
   { title: 'You are ready', text: 'That is everything you need. Press Start. Open help any time with ?', mouse: '', icon: 'done' },
 ];
