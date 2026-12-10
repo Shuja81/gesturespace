@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.10.0
+
+- Fixed: **puzzles could not be won.** The physics engine could not hold a stack of three cubes: when the bottom cube fell asleep it was still pushed into the floor, and the tower fell apart. Sleeping bodies now act as fixed scenery until something moves into them or the thing holding them up is removed; wake-ups are resolved before contacts are built; the solver runs more passes; and a turned box keeps four well-spread contact points instead of an arbitrary four, so a cube rotated 45 degrees no longer creeps off the one below. All ten levels are now played through the real grab constraint in the tests and complete
+- Fixed: collision markers stayed on screen. They are replaced by a short glow on the shapes that actually collide, which fades in about a third of a second, and only hard impacts show it
+- New: **everything can be done with a hand.** Pinch a slider or number box and move sideways to set it (mass and density scale logarithmically so small values are reachable); a drop-down opens as a large list of buttons you pick with a pinch or by resting on one. That covers rigidity, friction, bounciness, elasticity, material, speed, the puzzle level and the settings
+- Tests: 17 more (every level played to completion, a four-cube tower, a turned cube, waking a sleeper, hand scrubbing maths)
+- Not possible with a hand alone: choosing files from the operating system's dialog (import a model or pictures) and typing text
+
 ## 1.9.0
 
 - New: **material presets** (steel, wood, ice, rubber ball, foam, jelly, clay). One choice sets rigidity, friction, bounciness, elasticity and density together, so the rigid-versus-soft difference is one click away; any manual change switches the menu back to Custom

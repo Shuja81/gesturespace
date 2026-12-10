@@ -429,7 +429,17 @@ function collideOBB(a, b) {
   if (!contacts.length) {
     contacts.push({ point: vAdd(a.p, vScale(bestAxis, ha[refIsA ? refIdx : 1])), normal: bestAxis, depth: rawPen });
   }
-  return contacts.slice(0, 4);
+  if (contacts.length <= 4) return contacts;
+  // A turned box clipped against a face can leave up to eight points. Keep four that are spread as far apart as
+  // possible, one toward each diagonal of the face; dropping an arbitrary four makes the support lopsided and the box creeps and tips.
+  const u = refAxes[i1], v = refAxes[i2];
+  const picks = new Set();
+  for (const [su, sv] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    let best = -1, bestDot = -Infinity;
+    contacts.forEach((c, idx) => { const d = su * vDot(c.point, u) + sv * vDot(c.point, v); if (d > bestDot) { bestDot = d; best = idx; } });
+    picks.add(best);
+  }
+  return [...picks].map((i) => contacts[i]);
 }
 
 function collideSphereSphere(a, b) {
@@ -640,6 +650,10 @@ export class DeformationSystem {
 }
 
 // ---------------------------------------------------------------- PhysicsWorld
+/** A body that is asleep is held in place like scenery until something wakes it. */
+const movable = (x) => !!x && !x.isStatic && !x.sleeping;
+const effInvMass = (x) => (movable(x) ? x.invMass : 0);
+
 export class PhysicsWorld {
   constructor(opts = {}) {
     this.gravity = opts.gravity ?? DEFAULT_GRAVITY;
@@ -732,10 +746,33 @@ export class PhysicsWorld {
       b.w[0] *= angDamp; b.w[1] *= angDamp; b.w[2] *= angDamp;
     }
 
+    // 1b. Wake sleepers that an awake, moving body is touching. Done first and repeated, so a chain
+    // of sleepers is awake before any contact is built and nothing is missing from this step's solve.
+    for (let pass = 0, woke = true; woke && pass < 6; pass++) {
+      woke = false;
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const a = list[i], b = list[j];
+          if (!a.sleeping && !b.sleeping) continue;
+          const wakeA = a.sleeping && !a.isStatic && movable(b) && vLenSq(b.v) > 0.02;
+          const wakeB = b.sleeping && !b.isStatic && movable(a) && vLenSq(a.v) > 0.02;
+          if (!wakeA && !wakeB) continue;
+          if (a.isSensor || b.isSensor || !detectPairContacts(a, b).length) continue;
+          if (wakeA) a.wake();
+          if (wakeB) b.wake();
+          woke = true;
+        }
+      }
+    }
+
     // 2. Collect all contacts (floor, walls, body-body)
     const manifolds = [];
     for (const b of list) {
-      if (b.isStatic || b.sleeping) continue;
+      if (b.sleeping) {  // asleep: still note what it rests on, so it can wake when that is taken away
+        if (b.aabbMin[1] < 0.01) { b.grounded = true; b.supportedBy.add('floor'); }
+        continue;
+      }
+      if (b.isStatic) continue;
       // Floor contacts (y = 0)
       for (const pt of getFloorSupportPoints(b)) {
         if (pt[1] < 0.002) {
@@ -758,17 +795,15 @@ export class PhysicsWorld {
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j];
-        if ((a.isStatic || a.sleeping) && (b.isStatic || b.sleeping)) continue;
+        if (a.isStatic && b.isStatic) continue;
+        const bothInactive = (a.isStatic || a.sleeping) && (b.isStatic || b.sleeping);
         const contacts = detectPairContacts(a, b);
         if (!contacts.length) continue;
         if (a.isSensor || b.isSensor) continue;
 
-        // Wake sleeping partner only if the awake partner is moving meaningfully
-        if (a.sleeping && !b.isStatic && vLenSq(b.v) > 0.02) a.wake();
-        if (b.sleeping && !a.isStatic && vLenSq(a.v) > 0.02) b.wake();
 
         for (const c of contacts) {
-          manifolds.push({ a, b, point: c.point, normal: c.normal, depth: c.depth });
+          if (!bothInactive) manifolds.push({ a, b, point: c.point, normal: c.normal, depth: c.depth });
           // Track support relationships (normal points from A -> B)
           if (c.normal[1] > 0.55) b.supportedBy.add(a.isStatic ? 'static' : a.id);
           if (c.normal[1] < -0.55) a.supportedBy.add(b.isStatic ? 'static' : b.id);
@@ -844,11 +879,11 @@ export class PhysicsWorld {
     }
 
     // 3. Velocity constraint solver (Sequential Impulse + Coulomb friction)
-    const velIters = 10;
+    const velIters = 32;  // stacks need many passes: each contact only feels its neighbours through the passes
     for (let iter = 0; iter < velIters; iter++) {
       for (const m of manifolds) {
         const a = m.a, b = m.b, n = m.normal;
-        const invMa = a ? a.invMass : 0, invMb = b ? b.invMass : 0;
+        const invMa = effInvMass(a), invMb = effInvMass(b);
         if (invMa + invMb === 0) continue;
 
         const ra = a ? vSub(m.point, a.p) : [0, 0, 0];
@@ -867,8 +902,8 @@ export class PhysicsWorld {
 
         const raXn = a ? vCross(ra, n) : [0, 0, 0];
         const rbXn = b ? vCross(rb, n) : [0, 0, 0];
-        const angA = a ? vDot(vCross(a.invInertiaWorldVec(raXn), ra), n) : 0;
-        const angB = b ? vDot(vCross(b.invInertiaWorldVec(rbXn), rb), n) : 0;
+        const angA = movable(a) ? vDot(vCross(a.invInertiaWorldVec(raXn), ra), n) : 0;
+        const angB = movable(b) ? vDot(vCross(b.invInertiaWorldVec(rbXn), rb), n) : 0;
         const kN = invMa + invMb + angA + angB;
         if (kN < 1e-8) continue;
 
@@ -882,11 +917,11 @@ export class PhysicsWorld {
         m.jnAcc = newJn;
 
         const imp = vScale(n, dJn);
-        if (a && !a.isStatic) {
+        if (movable(a)) {
           a.v = vSub(a.v, vScale(imp, invMa));
           a.w = vSub(a.w, a.invInertiaWorldVec(vCross(ra, imp)));
         }
-        if (b && !b.isStatic) {
+        if (movable(b)) {
           b.v = vAdd(b.v, vScale(imp, invMb));
           b.w = vAdd(b.w, b.invInertiaWorldVec(vCross(rb, imp)));
         }
@@ -902,18 +937,18 @@ export class PhysicsWorld {
           const raXt = a ? vCross(ra, t) : [0, 0, 0];
           const rbXt = b ? vCross(rb, t) : [0, 0, 0];
           const kT = invMa + invMb
-            + (a ? vDot(vCross(a.invInertiaWorldVec(raXt), ra), t) : 0)
-            + (b ? vDot(vCross(b.invInertiaWorldVec(rbXt), rb), t) : 0);
+            + (movable(a) ? vDot(vCross(a.invInertiaWorldVec(raXt), ra), t) : 0)
+            + (movable(b) ? vDot(vCross(b.invInertiaWorldVec(rbXt), rb), t) : 0);
           if (kT < 1e-8) continue;
           let jt = -vt / kT;
           const maxF = mu * dJn;
           jt = clamp(jt, -maxF, maxF);
           const fImp = vScale(t, jt);
-          if (a && !a.isStatic) {
+          if (movable(a)) {
             a.v = vSub(a.v, vScale(fImp, invMa));
             a.w = vSub(a.w, a.invInertiaWorldVec(vCross(ra, fImp)));
           }
-          if (b && !b.isStatic) {
+          if (movable(b)) {
             b.v = vAdd(b.v, vScale(fImp, invMb));
             b.w = vAdd(b.w, b.invInertiaWorldVec(vCross(rb, fImp)));
           }
@@ -937,7 +972,7 @@ export class PhysicsWorld {
     for (let pIter = 0; pIter < posIters; pIter++) {
       for (const m of manifolds) {
         const a = m.a, b = m.b;
-        const invMa = a ? a.invMass : 0, invMb = b ? b.invMass : 0;
+        const invMa = effInvMass(a), invMb = effInvMass(b);
         if (invMa + invMb === 0) continue;
         const pen = Math.max(0, m.depth - slop);
         if (pen <= 0) continue;
@@ -945,11 +980,11 @@ export class PhysicsWorld {
         const squeezeSoftness = 1 - 0.35 * Math.max(b.material.squeezeFactor, a ? a.material.squeezeFactor : 0);
         const corr = (pen * 0.42 * squeezeSoftness) / (invMa + invMb);
         const cVec = vScale(m.normal, corr);
-        if (a && !a.isStatic) {
+        if (movable(a)) {
           a.p[0] -= cVec[0] * invMa; a.p[1] -= cVec[1] * invMa; a.p[2] -= cVec[2] * invMa;
           m.depth -= corr * invMa;
         }
-        if (b && !b.isStatic) {
+        if (movable(b)) {
           b.p[0] += cVec[0] * invMb; b.p[1] += cVec[1] * invMb; b.p[2] += cVec[2] * invMb;
           m.depth -= corr * invMb;
         }
@@ -959,6 +994,10 @@ export class PhysicsWorld {
     // 6. Soft-body viscoelastic deformation & recovery + sleep check
     for (const b of list) {
       if (b.isStatic) continue;
+      if (b.sleeping) {
+        if (!(b.grounded || b.supportedBy.size > 0)) b.wake();  // what held it up is gone
+        continue;
+      }
       if (!b.sleeping) {
         DeformationSystem.updateBody(b, dt);
         b.updateAABB();

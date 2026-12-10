@@ -171,7 +171,12 @@ export class View3D {
         outline.visible = sel || hov;
         outline.material.color.set(sel ? (state.scaling ? 0xE47752 : state.dragging ? 0x39856A : 0x315CDB) : 0x5B8CE8);
       }
-      if (body.material?.emissive) body.material.emissive.set(o.id === state.selected ? 0x0E1B3A : 0x000000);
+      if (body.material?.emissive) {
+        body.material.emissive.set(o.id === state.selected ? 0x0E1B3A : 0x000000);
+        const f = this.flashes?.get(o.id), left = f ? (f.until - performance.now()) / 320 : 0;
+        if (f && left > 0) body.material.emissive.lerp(new THREE.Color(f.soft > 0.4 ? 0xF5C26B : 0xFFFFFF), 0.55 * f.strength * left);
+        else if (f) this.flashes.delete(o.id);
+      }
     }
   }
   setRing(pos) { this.ring.visible = !!pos; if (pos) { this.ring.position.set(pos[0], 0.03, pos[1]); this.ring.scale.setScalar(1 + 0.06 * Math.sin(this.time * 4)); } }
@@ -240,31 +245,13 @@ export class View3D {
     }
   }
 
-  /** A ring that expands and fades where two things hit. strength 0..1 sets size; soft contacts glow warmer than hard ones. */
-  addImpact(point, strength = 0.5, softness = 0) {
-    this.impacts = this.impacts || [];
-    if (this.impacts.length >= 6) this.removeImpact(this.impacts.shift());
-    const mat = new THREE.MeshBasicMaterial({ color: softness > 0.4 ? 0xF5C26B : 0x8AA4FF, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false });
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 40), mat);
-    mesh.position.set(point[0], Math.max(0.03, point[1]), point[2]);
-    mesh.renderOrder = 10;
-    this.scene.add(mesh);
-    this.impacts.push({ mesh, born: this.time || 0, size: 0.35 + 0.9 * Math.min(1, Math.max(0, strength)) });
+  /** Briefly light up a shape that was hit. Marking the shapes themselves is clearer than drawing marks in empty space. */
+  flash(id, strength = 0.5, soft = 0) {
+    this.flashes = this.flashes || new Map();
+    this.flashes.set(id, { until: performance.now() + 320, strength: Math.min(1, Math.max(0.15, strength)), soft });
   }
-  removeImpact(i) { this.scene.remove(i.mesh); i.mesh.geometry.dispose(); i.mesh.material.dispose(); }
-  clearImpacts() { (this.impacts || []).forEach((i) => this.removeImpact(i)); this.impacts = []; }
-  updateImpacts(time) {
-    if (!this.impacts?.length) return;
-    this.impacts = this.impacts.filter((i) => {
-      const age = (time - i.born) / 450;  // time is in milliseconds
-      if (age >= 1) { this.removeImpact(i); return false; }
-      i.mesh.scale.setScalar(i.size * (0.4 + age));
-      i.mesh.material.opacity = 0.9 * (1 - age);
-      i.mesh.quaternion.copy(this.camera.quaternion);  // always faces the viewer
-      return true;
-    });
-  }
-  render(time) { this.time = time; this.updateImpacts(time); this.renderer.render(this.scene, this.camera); }
+  clearImpacts() { this.flashes?.clear(); }
+  render(time) { this.time = time; this.renderer.render(this.scene, this.camera); }
   screenshot() { this.renderer.render(this.scene, this.camera); return this.canvas.toDataURL('image/png'); }
 }
 

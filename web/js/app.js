@@ -8,6 +8,7 @@ import { Tutorial, LESSONS } from './tutorial.js';
 import { ViewerView } from './viewer.js';
 import { AccuracyTest, TEST_GESTURES, INSTRUCTIONS, OBSERVED, label as gestureLabel } from './accuracy.js';
 import { PEN_COLOURS } from './viewer-core.js';
+import { fractionAt, scrubValue } from './handui.js';
 import { PhysicsWorld, qFromEuler, qToEuler, MATERIAL_PRESETS } from './physics.js';
 import { rigidityMeta } from './rigidity.js';
 import { PuzzleManager, LEVELS, GAME_MODES } from './puzzles.js';
@@ -304,6 +305,7 @@ function renderLesson() {
 // ---------------------------------------------------------------- input -> controller frame
 const UI_SELECTOR = '[data-ui], .lesson, .welcome, dialog, .palette, .topbar';
 const CLICKABLE = 'button, a[href], summary, select, label.check, [role="option"], [data-click]';
+const SCRUB = 'input[type="range"], input[type="number"]';
 function elementAt(c) { return document.elementFromPoint(c[0] * innerWidth, c[1] * innerHeight); }
 
 function buildFrame(dt, now) {
@@ -321,7 +323,7 @@ function buildFrame(dt, now) {
   if (hand) {
     const cursor = [msg.x, msg.y];
     const el = elementAt(cursor);
-    return { hand: true, msg, frame: { present: true, mouse: false, gesture: msg.gesture, cursor, pinch: msg.pinch, rotation: msg.rotation, hasTwo: msg.twoHandDistance !== null, secondPinch: msg.secondPinch, twoDist: msg.twoHandDistance ?? 0, overUI: !!el?.closest(UI_SELECTOR) }, el };
+    return { hand: true, msg, frame: { present: true, mouse: false, gesture: msg.gesture, cursor, pinch: msg.pinch, rotation: msg.rotation, hasTwo: msg.twoHandDistance !== null, secondPinch: msg.secondPinch, twoDist: msg.twoHandDistance ?? 0, overUI: !!el?.closest(UI_SELECTOR) || !!handUI.scrub }, el };
   }
   if (mode !== 'demo' && (mouse.inside || mouse.down)) {
     // A press is held for at least one frame at the position where it happened, so even a very quick click lands on the right shape.
@@ -332,22 +334,64 @@ function buildFrame(dt, now) {
   return { hand: false, msg, frame: { present: false }, el: null };
 }
 
-/** Pinch or rest a hand on any control and it clicks. Rest time is adjustable. */
+/** A native drop-down cannot be opened by a hand, so a hand opens this big list of buttons instead. */
+const handMenu = Object.assign(document.createElement('div'), { id: 'hand-menu', className: 'hand-menu' });
+handMenu.setAttribute('popover', 'manual'); handMenu.setAttribute('data-ui', ''); handMenu.setAttribute('role', 'listbox');
+document.body.append(handMenu);
+function closeHandMenu() { try { handMenu.hidePopover(); } catch { /* already closed */ } }
+function openHandMenu(select) {
+  const title = Object.assign(document.createElement('p'), { textContent: select.getAttribute('aria-label') || 'Choose one' });
+  const options = [...select.options].map((opt) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn hand-opt', textContent: opt.textContent });
+    b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(opt.value === select.value));
+    b.addEventListener('click', () => { select.value = opt.value; select.dispatchEvent(new Event('change', { bubbles: true })); closeHandMenu(); });
+    return b;
+  });
+  const close = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Close' });
+  close.addEventListener('click', closeHandMenu);
+  handMenu.replaceChildren(title, ...options, close);
+  try { handMenu.showPopover(); } catch { /* already open */ }
+}
+function activate(t) { if (t.tagName === 'SELECT') openHandMenu(t); else t.click(); }
+
+/** Pinch a slider or number box and move sideways to set it; release to let go. */
+function scrubTo(el, px) {
+  const r = el.getBoundingClientRect();
+  const v = scrubValue({ min: el.min, max: el.max, step: el.step || 1 }, fractionAt(px, r.left, r.width));
+  if (String(v) === el.value) return;
+  el.value = String(v);
+  if (el.type === 'range') el.dispatchEvent(new Event('input', { bubbles: true }));
+  else el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function endScrub() {
+  const el = handUI.scrub; handUI.scrub = null;
+  if (el) el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+let scrubTold = false;
+
+/** Pinch or rest a hand on any control and it clicks. Sliders and number boxes are pinched and slid. Rest time is adjustable. */
 function handOverUI(hand, frame, el, dt) {
-  const target = hand && frame.overUI ? el?.closest(CLICKABLE) : null;
+  const target = hand && frame.overUI ? el?.closest(`${CLICKABLE}, ${SCRUB}`) : null;
   if (handUI.hoverEl !== target) { handUI.hoverEl?.classList.remove('hand-hover'); target?.classList.add('hand-hover'); handUI.hoverEl = target; }
+  const scrubbable = !!target?.matches(SCRUB) && !target.disabled;
+  if (scrubbable && !scrubTold) { scrubTold = true; toast('Pinch the slider and move your hand sideways'); }
+  if (!hand && handUI.scrub) endScrub();
   if (hand) {
-    if (frame.pinch && !handUI.wasPinch) handUI.downEl = target;
-    if (!frame.pinch && handUI.wasPinch && handUI.downEl && handUI.downEl === target) { target.click(); handUI.armed = false; }
+    if (frame.pinch && !handUI.wasPinch) { handUI.downEl = target; if (scrubbable) handUI.scrub = target; }
+    if (frame.pinch && handUI.scrub) scrubTo(handUI.scrub, frame.cursor[0] * innerWidth);
+    if (!frame.pinch && handUI.wasPinch) {
+      if (handUI.scrub) endScrub();
+      else if (handUI.downEl && handUI.downEl === target) { activate(target); handUI.armed = false; }
+    }
     if (!frame.pinch) handUI.downEl = null;
     handUI.wasPinch = frame.pinch;
   }
   const px = [frame.cursor?.[0] * innerWidth, frame.cursor?.[1] * innerHeight];
-  if (target && !frame.pinch && settings.dwellOn) {
+  if (target && !scrubbable && !frame.pinch && settings.dwellOn) {
     if (Math.hypot(px[0] - handUI.anchor[0], px[1] - handUI.anchor[1]) > 14) { handUI.anchor = px; handUI.dwell = 0; handUI.armed = true; }
     else if (handUI.armed) handUI.dwell += dt;
     handUI.progress = Math.min(1, handUI.dwell / settings.dwell);
-    if (handUI.dwell >= settings.dwell) { target.click(); handUI.dwell = 0; handUI.armed = false; handUI.progress = 0; }
+    if (handUI.dwell >= settings.dwell) { activate(target); handUI.dwell = 0; handUI.armed = false; handUI.progress = 0; }
   } else { handUI.dwell = 0; handUI.progress = 0; if (!target) handUI.armed = true; }
 }
 
@@ -930,17 +974,19 @@ $('#sim-toggle').addEventListener('click', () => { setSim(!simPaused); toast(sim
 $('#sim-reset').addEventListener('click', () => { if (restoreBaseline()) { setSim(true); toast('Back to the last arrangement. Press Resume or Replay'); } });
 $('#sim-replay').addEventListener('click', () => { if (restoreBaseline()) { setSim(false); toast('Replaying'); } });
 // An impact ring shows where two things hit, sized by how hard. Soft shapes also visibly squash (see the deformation).
-const impactSeen = new Map();  // pair -> time of the last ring, so one landing makes one ring
+const impactSeen = new Map();  // body -> time of its last flash, so one landing flashes once
 function showImpact(hit) {
-  if (hit.speed < 2.2) return;  // resting contact and small nudges are not collisions worth marking
-  const now = performance.now(), key = `${hit.a ?? 'f'}-${hit.b}`;
-  if (now - (impactSeen.get(key) ?? -1e9) < 600) return;
-  impactSeen.set(key, now);
-  if (impactSeen.size > 200) for (const [k, t] of impactSeen) if (now - t > 2000) impactSeen.delete(k);
+  if (hit.speed < 3) return;  // resting contact and small nudges are not worth marking
+  const now = performance.now();
   const bodyA = hit.a === null ? null : physics.getBody(hit.a), bodyB = physics.getBody(hit.b);
   const soft = Math.max(bodyA?.material.squeezeFactor ?? 0, bodyB?.material.squeezeFactor ?? 0);
-  view.addImpact?.(hit.point, Math.min(1, hit.speed / 8), soft);
-  if (hit.speed > 3.5) chirp(160 + Math.min(300, hit.speed * 40));
+  let marked = false;
+  for (const id of [hit.a, hit.b]) {
+    if (id === null || id === undefined || now - (impactSeen.get(id) ?? -1e9) < 500) continue;
+    impactSeen.set(id, now); marked = true;
+    view.flash?.(id, Math.min(1, hit.speed / 8), soft);
+  }
+  if (marked && hit.speed > 4) chirp(160 + Math.min(300, hit.speed * 40));
 }
 $('#physics-debug').addEventListener('click', (e) => {
   physicsDebug = !physicsDebug;
@@ -1255,5 +1301,5 @@ if (params.has('demo')) demoStart_();
 if (params.has('lessons')) startLessons();
 if (params.has('viewer')) { setViewMode('viewer'); if (params.has('sample')) viewer.addSample().then(() => { viewer.resize(); updateViewerUI(); }); }
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__gs = { openAccuracy, get accuracy() { return acc; }, viewer, scene, history, ctl, view, pipeline, tutorial, get mode() { return mode; }, get lastMsg() { return lastMsg; }, tracker };
+window.__gs = { openHandMenu, scrubTo, openAccuracy, get accuracy() { return acc; }, viewer, scene, history, ctl, view, pipeline, tutorial, get mode() { return mode; }, get lastMsg() { return lastMsg; }, tracker };
 requestAnimationFrame(frameLoop);

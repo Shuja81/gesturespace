@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "start": "python serve.py",
-    "test": "node --test tests/engine.test.mjs tests/viewer.test.mjs tests/accuracy.test.mjs tests/physics.test.mjs"
+    "test": "node --test tests/engine.test.mjs tests/viewer.test.mjs tests/accuracy.test.mjs tests/physics.test.mjs tests/puzzle.test.mjs"
   },
   "engines": {
     "node": ">=20"
