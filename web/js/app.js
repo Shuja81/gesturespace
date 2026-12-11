@@ -18,12 +18,21 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const params = new URLSearchParams(location.search);
 
 // ---------------------------------------------------------------- settings
-const DEFAULTS = { smoothing: 0.35, dwellOn: true, dwell: 0.7, mirror: true, pip: true, snap: false, keys: true, contrast: false, camera: '', seen: false, tutorialDone: false, profile: null, filterMode: 'oneeuro', pinch: 0.28, bigCursor: false };
+const DEFAULTS = { smoothing: 0.35, dwellOn: true, dwell: 0.7, mirror: true, pip: true, snap: false, keys: true, contrast: false, theme: 'system', camera: '', tutorialDone: false, profile: null, filterMode: 'oneeuro', pinch: 0.28, bigCursor: false };
 const store = {
   load() { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('gs.settings') || '{}') }; } catch { return { ...DEFAULTS }; } },
   save() { try { localStorage.setItem('gs.settings', JSON.stringify(settings)); } catch { /* private mode */ } },
 };
 const settings = store.load();
+if (!['system', 'light', 'dark'].includes(settings.theme)) settings.theme = 'system';
+const darkPreference = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const dark = settings.theme === 'dark' || (settings.theme === 'system' && darkPreference.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('meta[name="theme-color"]').content = dark ? '#000000' : '#F3F1EB';
+}
+applyTheme();
+darkPreference.addEventListener('change', () => { if (settings.theme === 'system') applyTheme(); });
 
 // ---------------------------------------------------------------- core objects
 const scene = new Scene(), history = new History();
@@ -304,7 +313,7 @@ function renderLesson() {
 }
 
 // ---------------------------------------------------------------- input -> controller frame
-const UI_SELECTOR = '[data-ui], .lesson, .welcome, dialog, .palette, .topbar';
+const UI_SELECTOR = '[data-ui], .lesson, dialog, .palette, .topbar';
 const CLICKABLE = 'button, a[href], summary, select, label.check, [role="option"], [data-click]';
 const SCRUB = 'input[type="range"], input[type="number"]';
 function elementAt(c) { return document.elementFromPoint(c[0] * innerWidth, c[1] * innerHeight); }
@@ -517,9 +526,8 @@ function tick() {
   ctl.snap = settings.snap;
   const res = buildFrame(dt, now);
   handOverUI(res.hand, res.frame, res.el, dt);
-  const welcomeOpen = !$('#welcome').hidden;
   if (acc) { if (!acc.done) acc.update(dt, res.hand ? res.msg.gesture : 'NONE'); renderAccuracy(); }
-  const f = (welcomeOpen || !$('#acc').hidden) ? { present: false } : res.frame;
+  const f = !$('#acc').hidden ? { present: false } : res.frame;
   if (viewMode === 'viewer') {
     viewer.core.update(f, dt); viewer.render(); updateUI(res, fpsEMA);
     return;
@@ -702,17 +710,25 @@ function renderPalette() {
   palItems = COMMANDS.filter((c) => !q || q.split(/\s+/).every((w) => c.name.toLowerCase().includes(w)));
   palIdx = Math.min(palIdx, Math.max(0, palItems.length - 1));
   const ul = $('#palette-list');
-  ul.replaceChildren(...palItems.map((c, i) => {
+  const rows = palItems.map((c, i) => {
     const li = document.createElement('li');
     li.role = 'option'; li.id = `cmd-${i}`; li.setAttribute('aria-selected', String(i === palIdx));
     li.innerHTML = `<span></span>${c.keys && settings.keys !== false ? '<kbd></kbd>' : ''}`;
     li.firstChild.textContent = c.name; if (li.lastChild.tagName === 'KBD') li.lastChild.textContent = c.keys;
     li.addEventListener('click', () => runPalette(i));
     return li;
-  }));
-  $('#palette-input').setAttribute('aria-activedescendant', palItems.length ? `cmd-${palIdx}` : '');
+  });
+  if (!rows.length) {
+    const empty = document.createElement('li');
+    empty.className = 'palette-empty'; empty.setAttribute('role', 'presentation');
+    empty.textContent = 'No matching commands. Try a different search.';
+    rows.push(empty);
+  }
+  ul.replaceChildren(...rows);
+  if (palItems.length) $('#palette-input').setAttribute('aria-activedescendant', `cmd-${palIdx}`);
+  else $('#palette-input').removeAttribute('aria-activedescendant');
 }
-function runPalette(i) { const c = palItems[i]; closePalette(); c?.run(); }
+function runPalette(i) { const c = palItems[i]; if (!c) return; closePalette(); c.run(); }
 $('#palette-input').addEventListener('input', () => { palIdx = 0; renderPalette(); });
 $('#palette-input').addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown') { e.preventDefault(); palIdx = Math.min(palItems.length - 1, palIdx + 1); renderPalette(); $(`#cmd-${palIdx}`)?.scrollIntoView({ block: 'nearest' }); }
@@ -1052,17 +1068,12 @@ $('#lesson-done').addEventListener('click', () => endLessons(true));
 const swatches = $('#swatches');
 PALETTE.forEach((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch'; b.dataset.hex = c.hex; b.style.background = c.hex; b.setAttribute('aria-label', c.name); b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => { const o = sel(); if (o) edit('colour', () => { o.color = c.hex; }); }); swatches.append(b); });
 
-// welcome (camera pre-prompt: explain first, ask the browser second)
-function closeWelcome() { $('#welcome').hidden = true; settings.seen = true; store.save(); }
-$('#w-camera').addEventListener('click', async () => { closeWelcome(); await startCamera(); if (!tracker.running && !settings.tutorialDone) toast('No problem, the mouse works. Press Learn for the lessons'); });
-$('#w-mouse').addEventListener('click', () => { closeWelcome(); toast('Drag a shape to move it. Press Learn for two-minute lessons'); });
-$('#w-demo').addEventListener('click', () => { closeWelcome(); demoStart_(); });
-
 // settings
 const bind = (id, key, type = 'checkbox', after = () => {}) => {
   const el = $(id); el[type === 'checkbox' ? 'checked' : 'value'] = settings[key];
-  el.addEventListener('input', () => { settings[key] = type === 'checkbox' ? el.checked : (type === 'number' ? Number(el.value) : el.value); store.save(); after(); });
+  el.addEventListener(type === 'value' ? 'change' : 'input', () => { settings[key] = type === 'checkbox' ? el.checked : (type === 'number' ? Number(el.value) : el.value); store.save(); after(); });
 };
+bind('#set-theme', 'theme', 'value', applyTheme);
 bind('#set-smooth', 'smoothing', 'number', () => { profile.smoothing = settings.smoothing; pipeline.refresh(); });
 bind('#set-dwell', 'dwell', 'number', () => { $('#set-dwell-val').textContent = `${settings.dwell.toFixed(1)} s`; });
 bind('#set-dwell-on', 'dwellOn'); bind('#set-mirror', 'mirror', 'checkbox', syncModeUI); bind('#set-pip', 'pip', 'checkbox', syncModeUI);
@@ -1078,7 +1089,7 @@ $('#set-dwell-val').textContent = `${settings.dwell.toFixed(1)} s`;
 document.documentElement.dataset.contrast = settings.contrast ? 'high' : '';
 $('#set-camera').addEventListener('change', async (e) => { settings.camera = e.target.value; store.save(); if (tracker.running) { tracker.stop(); await startCamera(); } });
 $('#btn-calibrate').addEventListener('click', startCalibration);
-$('#btn-forget').addEventListener('click', () => { localStorage.removeItem('gs.settings'); localStorage.removeItem('gs.scene'); location.search = '?welcome=1'; });
+$('#btn-forget').addEventListener('click', () => { localStorage.removeItem('gs.settings'); localStorage.removeItem('gs.scene'); location.href = 'index.html'; });
 
 // ---------------------------------------------------------------- touchless viewer
 function setViewMode(m) {
@@ -1308,8 +1319,10 @@ new ResizeObserver(() => { view.resize(); if (viewMode === 'viewer') viewer.resi
 if (!restoreScene()) scene.loadPreset(0);
 syncPhysicsFromScene();
 syncModeUI(); view.resize();
-$('#welcome').hidden = params.has('nowelcome') || params.has('demo') || params.has('lessons') || params.has('viewer');
-if (params.has('demo')) demoStart_();
+const launch = params.get('launch');
+if (launch === 'camera') void startCamera();
+else if (launch === 'demo' || params.has('demo')) demoStart_();
+else if (launch === 'mouse') toast('Drag a shape to move it. Press Learn for the lessons');
 if (params.has('lessons')) startLessons();
 if (params.has('viewer')) { setViewMode('viewer'); if (params.has('sample')) viewer.addSample().then(() => { viewer.resize(); updateViewerUI(); }); }
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="web/icons/icon.svg" alt="" width="72" height="72">
+<img src="web/icons/icon.png" alt="" width="72" height="72">
 
 # GestureSpace
 
@@ -37,9 +37,10 @@ cd gesturespace
 python web/serve.py
 ```
 
-This opens http://localhost:8765. Press **Start with my camera** and allow camera access. The camera only works on `localhost` or over HTTPS, so opening `index.html` directly will not work.
+This opens the GestureSpace home page at http://localhost:8765. Choose camera, demo or mouse to open the workspace. The camera only works on `localhost` or over HTTPS, so opening the files directly will not enable camera access.
 
 No webcam? Press **Try it with the mouse**, or **Watch a demo** to see a simulated hand drive the scene.
+Choose Light, Dark or System appearance in Settings.
 
 On Windows you can double-click `Start GestureSpace Web.bat` instead of using the command line.
 
