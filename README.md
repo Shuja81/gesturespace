@@ -1,35 +1,68 @@
 <div align="center">
 
-<img src="web/icons/icon.png" alt="" width="72" height="72">
+<img src="web/icons/icon.png" alt="GestureSpace logo" width="88">
 
 # GestureSpace
 
-Control a 3D scene and a picture viewer with your hand, using an ordinary webcam.<br>
-Runs in the browser. A C++/OpenGL desktop version is included.
+### A private, hands-free 3D workspace and touchless picture viewer
 
-[Quick start](#try-it) &nbsp;·&nbsp; [Features](#what-it-does) &nbsp;·&nbsp; [Gestures](#hand-gestures) &nbsp;·&nbsp; [Desktop version](#desktop-version-windows) &nbsp;·&nbsp; [Tests](#tests) &nbsp;·&nbsp; [Docs](documentation/README.md)
+Use an ordinary webcam to grab, move, rotate, resize, and build with objects—then switch to the Viewer to pan, mark up, and measure pictures without touching the screen.
 
-[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/Shuja81/gesturespace/actions/workflows/ci.yml/badge.svg)](https://github.com/Shuja81/gesturespace/actions)
+[![GitHub Pages](https://github.com/Shuja81/gesturespace/actions/workflows/pages.yml/badge.svg)](https://shuja81.github.io/gesturespace/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.10.0-5b5bd6.svg)](CHANGELOG.md)
+
+[**Launch the web app**](https://shuja81.github.io/gesturespace/) · [Quick start](#quick-start) · [Features](#features) · [Architecture](#architecture) · [Documentation](documentation/README.md)
 
 <br>
 
-<img src="documentation/assets/web-3d-demo.png" alt="The 3D workspace with the demo hand" width="94%">
+<img src="web/icons/home.png" alt="GestureSpace 3D Studio interface" width="94%">
 
 </div>
 
-<br>
+---
 
-Hand tracking uses MediaPipe and the 3D view uses three.js. Camera frames are processed in the page and are not uploaded or stored.
+## Overview
 
-| Interactive lessons | Touchless viewer |
-|:---:|:---:|
-| <img src="documentation/assets/web-lessons.png" alt="A lesson that checks itself" width="100%"> | <img src="documentation/assets/web-viewer.png" alt="Touchless viewer with a floor plan" width="100%"> |
-| Seven short lessons that finish when you do the move. | Pan, zoom, draw and measure real distances on pictures. |
+GestureSpace is a two-edition, privacy-first interactive graphics project:
 
-## Try it
+- **Browser edition:** a complete PWA with MediaPipe hand tracking, three.js 3D rendering, physics, puzzles, calibration, lessons, and a touchless image viewer.
+- **Desktop edition:** a C++17/OpenGL application with a separate Python vision process, local UDP communication, voice commands, desktop pointer control, and usability-study tools.
 
-You need Python 3 to serve the files. No other install is required.
+Camera frames are processed in memory. GestureSpace does not upload, persist, or stream webcam images.
+
+## Features
+
+| 3D Studio | Physics & Puzzle Lab | Touchless Viewer |
+|---|---|---|
+| Add cube, sphere, pyramid, torus, cylinder, and cone; import `.glb` models | Rigid and soft bodies, gravity, collisions, deformation, restitution, friction, and elasticity | Open PNG, JPG, WebP, GIF, and SVG images |
+| Move, orbit, rotate, scale, flip, shear, and edit exact transform values | Material presets, density/mass controls, pause, reset, replay, slow motion, and collision feedback | Pan, zoom, rotate, flip, fit, draw, annotate, and save |
+| Full 4×4 matrix and 100-step undo/redo history | Ten complete puzzle levels with scoring and progression | Real-length calibration for m, cm, mm, ft, and in |
+| Scene save/open, browser autosave, and imported-model support | Hand-controlled sliders and menus | One scale per picture, full-resolution marked-up PNG export |
+
+Additional browser features include:
+
+- Seven interactive, self-checking lessons
+- Gesture accuracy test with practice, confusion matrix, confidence intervals, Borg CR10 effort, and CSV export
+- Mouse, keyboard, touch, camera, and demo modes
+- Adaptive one-Euro or moving-average cursor smoothing
+- Per-user calibration and pinch sensitivity
+- Command palette (`Ctrl+K`)
+- Installable PWA and offline cache
+- Light, dark, and system themes
+- Reduced-motion and high-contrast preferences
+
+## Quick start
+
+### Web edition
+
+Requirements:
+
+- Python 3
+- A modern browser
+- HTTPS or `localhost` for camera access
+- Optional: Node.js 20+ for tests
 
 ```bash
 git clone https://github.com/Shuja81/gesturespace.git
@@ -37,122 +70,210 @@ cd gesturespace
 python web/serve.py
 ```
 
-This opens the GestureSpace home page at http://localhost:8765. Choose camera, demo or mouse to open the workspace. The camera only works on `localhost` or over HTTPS, so opening the files directly will not enable camera access.
+Open <http://localhost:8765>. For a camera-free start, choose **Try it with the mouse** or **Watch a demo**.
 
-No webcam? Press **Try it with the mouse**, or **Watch a demo** to see a simulated hand drive the scene.
-Choose Light, Dark or System appearance in Settings.
+On Windows, double-click `Start GestureSpace Web.bat`.
 
-On Windows you can double-click `Start GestureSpace Web.bat` instead of using the command line.
+### Desktop edition
 
-## What it does
+Requirements:
 
-The page has two modes, switched at the top.
-
-**3D workspace.** Six shapes on a floor grid, plus `.glb` models you import. You can move, turn and resize shapes with your hand or the mouse. Selecting a shape shows a Transform panel with exact values for position, rotation about X, Y and Z, scale per axis, flip and shear, and the shape's 4×4 matrix (`M = T · Ry · Rx · Rz · Shear · Scale`). Undo and redo have no limit besides the last 100 steps, and the scene autosaves in your browser.
-
-**Touchless viewer.** Open PNG, JPG, WebP, GIF or SVG files and pan, zoom, rotate and flip them. A pen draws on the picture, and a measure tool reads distances. Measure something of known length once, enter its real size, and later measurements show in m, cm, mm, ft or in. Save writes the marked-up picture as a PNG. It is meant for moments when touching the screen is awkward, such as cooking or working on a bench.
-
-### Hand gestures
-
-| Gesture | 3D workspace | Viewer |
-|---|---|---|
-| Pinch and move | Grab a shape and slide it on the floor | Pan |
-| Twist the wrist while pinching | Turn the shape | Rotate |
-| Pinch with both hands, move them apart | Resize | Zoom |
-| Pinch empty space | Orbit the view | Pan |
-| Hold a fist while dragging | Cancel and put the shape back | Fit to screen (hold) |
-| Thumbs-up, held | Undo | Next picture |
-| Victory sign, held | Redo | Previous picture |
-| Rest the pointer on a button | Clicks after 1 s (adjustable) | Same |
-
-Everything also works with the mouse and keyboard. Press `Ctrl+K` for a searchable list of every command.
-
-## Common tasks
-
-**Measure a real distance**
-1. Switch to Touchless viewer and open a picture.
-2. Choose Measure and drag along something whose length you know, such as a scale bar.
-3. Enter that length and unit under Real measurements and press Set.
-4. Measure anything else on the same picture. Each picture keeps its own scale.
-
-**Use a model of your own**
-Press Import in the 3D workspace and choose a `.glb` file (up to 30 MB). It is scaled to fit and can be moved like any shape. Imported models are not saved with the scene file or autosave, so import them again after reloading.
-
-**Improve tracking**
-Light the room from the front and keep your hand about an arm's length from the camera. If the cursor reaches too far or too little, open Settings and use Calibrate, then move your open hand to all four corners for 8 seconds. The Smoothing slider trades steadiness for speed.
-
-**Hands that stay in view but pinch is unreliable**
-Keep the other fingers open while pinching. A closed fist with the thumb on the index finger is read as a fist, not a pinch.
-
-## Desktop version (Windows)
-
-The desktop version renders with OpenGL and runs hand tracking in a separate Python process, connected over a local UDP socket. It adds voice commands, a calibration routine, a mode where your hand drives the real mouse pointer, and a built-in usability study.
-
-Requirements: Python 3.10 to 3.12 (MediaPipe has no wheels for newer versions), CMake 3.20 or later, and Visual Studio 2022 or later with the C++ workload.
+- Windows 10/11
+- Python 3.10–3.12
+- CMake 3.20+
+- Visual Studio 2022 with the C++ workload
+- Internet access on the first build for pinned CMake dependencies
 
 ```powershell
-.\Start` GestureSpace.bat
+& ".\Start GestureSpace.bat"
 ```
 
-The first run creates a Python environment and builds the app, which takes a few minutes. After that it starts directly. The individual steps are `scripts\setup.ps1`, `scripts\build.ps1` and `scripts\run_all.ps1`.
+The launcher creates the virtual environment and builds the C++ app on first run.
 
-The desktop pointer mode is off until you switch it on. Ctrl+Alt+G or holding a fist stops it.
+Manual setup and launch:
 
-## How it works
-
-```
-webcam -> MediaPipe HandLandmarker -> gesture engine -> interaction state machine -> scene -> three.js
-                                         (pinch hysteresis,      (select, drag,
-                                          one-euro smoothing)     cancel, tracking lost)
+```powershell
+.\scripts\setup.ps1
+.\scripts\build.ps1
+.\scripts\run_all.ps1
 ```
 
-The gesture engine turns 21 hand landmarks into a cursor position, a gesture label and a wrist angle. Pinch has two thresholds so it does not flicker, and the cursor is smoothed with a one-euro filter. If tracking drops during a drag, the shape stays where it was and the hand must be relaxed briefly before it can grab again.
+Desktop pointer control starts disabled. Enable it only when needed; disable it with `Ctrl+Alt+G` or a held fist.
 
-The logic modules (`gestures.js`, `model.js`, `viewer-core.js`, `tutorial.js`) do not touch the DOM, which is what lets them be tested in Node. See [documentation/architecture](documentation/architecture/ARCHITECTURE.md) for the module breakdown and the desktop UDP protocol.
+## Gestures
 
-## Tests
+| Gesture | 3D Studio | Puzzle Lab | Viewer |
+|---|---|---|---|
+| Pinch and move | Grab and move an object | Grab, drag, and stack bodies | Pan |
+| Twist while pinching | Rotate around Y | Rotate a grabbed body | Rotate |
+| Pinch with both hands | Scale | Scale where supported | Zoom |
+| Pinch empty space | Orbit | Orbit or interact with the scene | Pan |
+| Fist while dragging | Cancel and restore | Cancel and restore | Fit to screen |
+| Thumbs-up, held | Undo | Undo/previous action | Next picture |
+| Victory, held | Redo | Redo/next action | Previous picture |
+| Rest on a control | Dwell click | Dwell click | Dwell click |
+
+Every gesture action has a mouse and keyboard alternative. Press `Ctrl+K` for the command palette.
+
+### Tracking tips
+
+- Use strong, even, front-facing light.
+- Keep the hand roughly an arm's length from the camera.
+- Open the fingers for a pinch; a closed fist is deliberately not treated as a pinch.
+- Run calibration before precise work.
+- Use the smoothing slider to trade stability for responsiveness.
+
+## Common workflows
+
+### Measure a real distance
+
+1. Open **Viewer** and load a picture.
+2. Choose **Measure** and draw across an object with a known length.
+3. Enter that length and unit in **Real measurements**.
+4. Measure other objects in the same picture.
+
+### Import a 3D model
+
+1. Choose **Import** in 3D Studio.
+2. Select a `.glb` file up to 30 MB.
+3. The model is scaled to fit and can be moved like a built-in shape.
+
+Imported models are not stored in browser autosave or scene JSON. Import them again after reloading.
+
+### Build and test physics
+
+Open **Puzzle Lab**, select a level, and use the grab constraint or mouse to place bodies. The puzzle validator checks the real scene state and tracks completion.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser["Browser edition"]
+    CAM[Webcam] --> MP[MediaPipe HandLandmarker]
+    MP --> GP[Gesture pipeline]
+    GP --> CT[Shared input frame]
+    CT --> SM[3D scene / controller]
+    CT --> VC[Viewer core]
+    CT --> PW[Physics world]
+    SM --> T3[three.js]
+    VC --> CV[Canvas 2D]
+    PW --> SM
+  end
+
+  subgraph Desktop["Desktop edition"]
+    DC[Camera] --> HT[Python tracker]
+    HT --> PR[Python gesture pipeline]
+    PR -->|Local UDP 50555| RR[Validated C++ receiver]
+    RR --> IC[Interaction controller]
+    IC --> SC[Scene and history]
+    SC --> GL[OpenGL renderer]
+  end
+
+  MI[Mouse / keyboard / voice] --> CT
+  MI --> IC
+```
+
+### Web modules
+
+| Module | Responsibility |
+|---|---|
+| `web/js/tracker.js` | Camera lifecycle and MediaPipe HandLandmarker |
+| `web/js/gestures.js` | Filtering, calibration, gesture classification |
+| `web/js/model.js` | DOM-free scene, transforms, history, and interaction controller |
+| `web/js/view3d.js` | three.js rendering, picking, and orbit camera |
+| `web/js/viewer-core.js` / `viewer.js` | Viewer maths and canvas rendering |
+| `web/js/physics.js` | Fixed-timestep rigid/soft-body simulation |
+| `web/js/rigidity.js` | Rigidity-to-physical-property mapping |
+| `web/js/puzzles.js` | Levels, validation, scoring, and progression |
+| `web/js/app.js` | Input fusion and application wiring |
+
+The core web logic has no DOM dependencies and is covered by Node test suites.
+
+### Desktop modules
+
+| Module | Responsibility |
+|---|---|
+| `vision_engine/` | Hand tracking, smoothing, calibration, voice, and UDP |
+| `graphics_engine/src/core/` | Protocol, scene, interaction, networking, recorder, and study |
+| `graphics_engine/src/app/` | Window, ImGui panels, and OpenGL rendering |
+
+Full details:
+
+- [Architecture](documentation/architecture/ARCHITECTURE.md)
+- [Desktop UDP protocol](documentation/architecture/PROTOCOL.md)
+- [Testing strategy](documentation/testing/TESTING.md)
+
+## Install and run commands
+
+| Task | Command |
+|---|---|
+| Start web app | `python web/serve.py` |
+| Start web app on another port | `python web/serve.py 8080` |
+| Run web tests | `npm --prefix web test` |
+| Run Python tests | `python -m pytest -q tests/python` |
+| Configure C++ build | `cmake -S graphics_engine -B graphics_engine/build` |
+| Build C++ app and tests | `cmake --build graphics_engine/build --config Release --parallel` |
+| Run C++ tests | `graphics_engine\build\Release\gs_tests.exe` |
+| Run every test on Windows | `.\scripts\test.ps1` |
+| Set up desktop Python environment | `.\scripts\setup.ps1` |
+| Build desktop app | `.\scripts\build.ps1` |
+| Run desktop app and vision engine | `.\scripts\run_all.ps1` |
+| Demo desktop with synthetic hands | `.\scripts\demo_no_camera.ps1` |
+| Package desktop release | `.\scripts\package.ps1` |
+
+The web test suite can also be run directly:
 
 ```bash
-node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs web/tests/physics.test.mjs web/tests/puzzle.test.mjs   # web, Node 20+
-python -m pip install pytest && python -m pytest tests/python      # vision engine
-cmake -S graphics_engine -B graphics_engine/build
-cmake --build graphics_engine/build --config Release
-graphics_engine/build/Release/gs_tests                             # desktop core
+node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs web/tests/physics.test.mjs web/tests/puzzle.test.mjs
 ```
 
-`scripts\test.ps1` runs all three on Windows. CI runs them on every push.
+## CI/CD
+
+- [CI](.github/workflows/ci.yml) runs web, Python, and C++ tests on pushes and pull requests.
+- [GitHub Pages](.github/workflows/pages.yml) deploys `web/` after successful tests.
+- [PR template](.github/PULL_REQUEST_TEMPLATE.md) and issue forms standardize contribution details.
+
+## Privacy and security
+
+- The web app processes camera frames entirely in the browser.
+- Imported files, scene data, and settings stay in browser storage unless the user downloads or exports them.
+- Desktop UDP traffic is restricted to `127.0.0.1`.
+- Desktop pointer control is disabled by default and has multiple stop paths.
+- Study exports contain participant IDs and metrics, not camera recordings.
+
+Read [SECURITY.md](SECURITY.md) before publicly reporting a vulnerability.
 
 ## Limitations
 
-- The tests cover the logic and the software pipeline. Recognition accuracy on real hands, and how easy the interface is for real people, have not been measured. The repository includes a [study kit](evaluation/README.md) for measuring both.
-- The web version has been run in Chromium on Windows with the mouse, the demo hand and synthetic landmarks. It has not been tried on other browsers, on phones or tablets, or across different webcams.
-- MediaPipe loses hands in low light, with strong motion blur, or when fingers overlap. The page warns when the image is dark.
-- On the development laptop (Core i7-1255U, 640×480 webcam), hand detection took 17 to 23 ms per frame. Slower machines will feel more lag.
-- The viewer does not open PDFs. Imported 3D models are not stored in saved scenes.
-- Offline caching through the service worker has not been verified.
-- The viewer is for convenience. Do not rely on its measurements for anything where accuracy matters.
+- Gesture recognition is not guaranteed in low light, backlight, motion blur, or overlapping-finger situations.
+- The viewer is for convenience and presentation; measurements should not be used as a metrology instrument.
+- PDFs are not supported by the browser viewer.
+- Browser camera support requires HTTPS or localhost.
+- Real-camera recognition and usability results must be obtained from the included evaluation kit; synthetic tests do not prove live performance.
+- Phone, tablet, Firefox, Safari, and uncommon webcam coverage should be treated as unverified until tested.
 
 ## Project layout
 
-| Path | Contents |
-|---|---|
-| `web/` | The browser app: `js/` source, `vendor/` (three.js, MediaPipe runtime), `models/` (hand model), `tests/` |
-| `graphics_engine/` | Desktop renderer in C++17, built with CMake |
-| `vision_engine/` | Desktop hand tracking, desktop pointer mode, voice commands |
-| `tests/`, `tools/` | Python and C++ tests, a simulator that sends synthetic hands |
-| `evaluation/` | Consent sheet, usability study analysis script |
-| `documentation/` | Design research, architecture, protocol, testing notes |
-
-The `web/vendor/` and `web/models/` folders hold about 27 MB of third-party files so the page works without a network. Their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-## Background
-
-The interface decisions were checked against published work on fatigue, onboarding and accessibility, and against 24 existing gesture projects. The notes and sources are in [documentation/research](documentation/research/).
+```text
+gesturespace/
+├── web/                 Browser app, PWA, MediaPipe/three.js vendors, web tests
+├── vision_engine/       Python 2D tracking, calibration, voice, desktop protocol
+├── graphics_engine/     C++17/OpenGL desktop app and core modules
+├── tests/               Python and C++ test suites
+├── evaluation/          Consent, study protocol, and analysis scripts
+├── documentation/       Architecture, protocol, research, and testing docs
+├── scripts/             Setup, build, run, test, demo, and package tools
+└── tools/               Hand simulator and model tools
+```
 
 ## Contributing
 
-Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems as described in [SECURITY.md](SECURITY.md).
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Bug reports and feature requests use the repository issue forms. For UI changes, include a screenshot or short recording.
+
+## Citation
+
+If GestureSpace contributes to research or coursework, cite the project using [CITATION.cff](CITATION.cff).
 
 ## License
 
-[MIT](LICENSE).
+Released under the [MIT License](LICENSE). Third-party component licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

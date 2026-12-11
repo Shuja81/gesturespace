@@ -41,7 +41,7 @@ namespace {
 
 constexpr uint16_t kInputPort = 50555, kControlPort = 50556;
 constexpr float kPi = 3.14159265f;
-constexpr const char* kVersion = "1.3.0";
+constexpr const char* kVersion = "1.10.0";
 
 // Plain-text log next to the program, for support ("send me logs/app.log").
 void logLine(const std::string& text) {

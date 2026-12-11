@@ -1,27 +1,49 @@
-# Code of Conduct
+# Contributor Covenant Code of Conduct
 
-## Our pledge
+## Our Pledge
 
-We want participation in this project to be a harassment-free experience for everyone, regardless of age, body size, disability, ethnicity, gender identity and expression, level of experience, nationality, personal appearance, race, religion, or sexual identity and orientation.
+We pledge to make participation in GestureSpace a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, nationality, personal appearance, race, caste, religion, or sexual identity and orientation.
 
-## Expected behaviour
+We pledge to act and interact in ways that contribute to an open, welcoming, diverse, inclusive, and healthy community.
 
-- Be respectful and constructive. Disagree with ideas, not people.
-- Welcome newcomers and answer questions patiently.
-- Give and accept feedback gracefully.
-- Respect the privacy of others, including people who take part in usability studies.
+## Our Standards
 
-## Unacceptable behaviour
+Examples of behaviour that contributes to a positive environment include:
 
-- Harassment, insults, discrimination or personal attacks
-- Publishing others' private information without permission
-- Sexualised language or imagery
-- Any conduct that would reasonably be considered inappropriate in a professional setting
+- Demonstrating empathy, patience, and respect
+- Giving and receiving constructive, specific feedback
+- Welcoming newcomers and acknowledging different levels of experience
+- Focusing discussion on the work and its technical or research merit
+- Respecting privacy, informed consent, and participant dignity
+- Being honest about limitations, measurements, and unverified claims
 
-## Enforcement
+Examples of unacceptable behaviour include:
 
-Maintainers may remove, edit or reject comments, commits, issues and other contributions that do not follow this Code of Conduct, and may temporarily or permanently ban contributors for behaviour they judge inappropriate. To report a problem, contact the maintainers through the contact method listed in the repository's *Security* tab or profile, and include links or screenshots where you can. Reports are handled privately.
+- Sexualised language or imagery, unwanted sexual attention, or advances
+- Trolling, insults, personal or political attacks, or public humiliation
+- Discrimination, harassment, stalking, or threats
+- Publishing another person's private information without explicit permission
+- Recording or sharing participants, camera images, or consent data outside the agreed study purpose
+- Sustained disruption or conduct that would reasonably be considered inappropriate in a professional setting
+
+## Responsibilities
+
+Project maintainers are responsible for clarifying and enforcing these standards. They may remove, edit, or reject comments, commits, code, issues, discussions, or contributions that are not aligned with this Code of Conduct. Maintainers may temporarily or permanently restrict access for behaviour they determine to be harmful.
+
+## Scope
+
+This Code of Conduct applies in all project spaces and when an individual is representing the project or community in public spaces.
+
+## Reporting
+
+Report conduct concerns privately through the repository owner's GitHub profile contact method or another private maintainer channel. Include links, timestamps, and screenshots or descriptions where safe. Do not publicly post sensitive camera data or participant information.
+
+Reports are reviewed privately and handled as promptly and fairly as practical. Retaliation against a reporter or participant is unacceptable.
+
+## Enforcement Guidelines
+
+Maintainers may apply actions proportionate to the incident, including a warning, required correction, temporary interaction restriction, or permanent ban.
 
 ## Attribution
 
-Adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 2.1.
+This policy is adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 2.1.

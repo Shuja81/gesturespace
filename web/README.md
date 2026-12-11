@@ -1,10 +1,10 @@
 # GestureSpace Web
 
-The browser version of GestureSpace: move 3D objects with your hand and an ordinary webcam. Everything runs in the page, so nothing is uploaded or saved.
+The browser edition combines a 3D Studio, Physics/Puzzle Lab, and touchless picture Viewer. It runs entirely from static files, and webcam frames are processed locally.
 
-**Run it:** double-click `Start GestureSpace Web.bat` in the project folder (or `python web/serve.py`), then allow the camera when asked. No camera? Choose *Try it with the mouse* or *Watch a demo*.
+**Run it:** double-click `Start GestureSpace Web.bat` in the project folder or run `python web/serve.py`. Choose **Try it with the mouse** or **Watch a demo** if no camera is available.
 
-**Hosting it:** the `web/` folder is plain static files. Put it on any HTTPS host (the camera needs HTTPS or localhost). The hand model and runtime are bundled in `vendor/` and `models/`, and a service worker makes it work offline after the first visit.
+**Host it:** deploy this directory to HTTPS or run it at `localhost`. The browser camera API requires one of those origins. MediaPipe and three.js are vendored, and the service worker caches the app shell and runtime for repeat visits.
 
 ## Transformations (3D workspace)
 Select a shape, then open the **Transform** card: *Move* (X, height, Z), *Rotate* (turn Y, tilt X, roll Z, in degrees), *Scale* (all, or stretch X, Y, Z), *Shear* (X leans with Y), and *Flip* (reflect across X, Y or Z). Type a value or use the + and − buttons. The card shows the shape's **4×4 matrix** live: M = T · Ry · Rx · Rz · Shear · Scale, column vectors, right-handed, y up, with the position in the last column. Hand gestures still move, turn and resize; the card is for exact values and for the other transforms. *Reset shape* restores the original form. Limits keep shapes usable: stretch factors stay between 0.2 and 3 in size, shear between −1.5 and 1.5.
@@ -45,4 +45,5 @@ Where it helps: following a recipe with floury hands, reading plans or manuals i
 Design decisions and their sources: `documentation/research/WEB_UI_DESIGN_RESEARCH.md` and `REAL_WORLD_PROJECTS.md`.
 
 ## Honest limits
-Hand tracking quality depends on light and your camera. I tested the logic with 42 automated tests and the interface in a browser with the mouse, keyboard and demo mode; the live webcam path was not exercised in the test browser (it blocks cameras), so try it and report what you see. Not tested on phones.
+
+Hand tracking quality depends on light and camera hardware. Automated suites cover DOM-free logic, physics, viewer maths, accuracy calculations, and generated landmark scenarios. They do not prove real-camera or cross-device usability; test with your webcam and report environmental limits rather than assuming universal accuracy.

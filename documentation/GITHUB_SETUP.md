@@ -33,7 +33,7 @@ git push -u origin main
 2. **About box**: paste the description, website and topics above. Tick *Releases* and *Packages* off if unused.
 3. **Branch protection** (optional): require the `CI` checks on `main`.
 4. **Security**: *Settings → Code security → Private vulnerability reporting: Enable* (the issue template links to it).
-5. **Release**: create a release tagged `v1.6.0` and attach `dist\GestureSpace3D-<version>-win64.zip` (built by `scripts\package.ps1`).
+5. **Release**: create a release tagged `v1.10.0` and attach `dist\GestureSpace3D-<version>-win64.zip` (built by `scripts\package.ps1`).
 6. Replace the `GestureSpace contributors` placeholder in `LICENSE`, `CITATION.cff` and `SECURITY.md` contact details with your own.
 
 ## Repository size

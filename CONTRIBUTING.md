@@ -13,7 +13,7 @@ Thank you for helping. This guide keeps contributions quick to review.
 
 | Part | Needs | Run |
 |---|---|---|
-| Web | Node 20+ (tests), Python 3 (local server) | `python web/serve.py` and `node --test web/tests/engine.test.mjs web/tests/viewer.test.mjs web/tests/accuracy.test.mjs web/tests/physics.test.mjs web/tests/puzzle.test.mjs` |
+| Web | Node 20+ (tests), Python 3 (local server) | `python web/serve.py` and `npm --prefix web test` |
 | Python vision engine | Python 3.10–3.12 | `scripts\setup.ps1`, then `python -m pytest tests/python` |
 | C++ desktop app | CMake 3.20+, a C++17 compiler (Visual Studio 2022+) | `scripts\build.ps1`, then `graphics_engine\build\Release\gs_tests.exe` |
 

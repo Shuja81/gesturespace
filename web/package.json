@@ -1,6 +1,6 @@
 {
   "name": "gesturespace-web",
-  "version": "1.6.0",
+  "version": "1.10.0",
   "private": true,
   "description": "GestureSpace web app: touchless 3D workspace and picture viewer",
   "type": "module",
