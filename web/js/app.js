@@ -33,6 +33,13 @@ function applyTheme() {
 }
 applyTheme();
 darkPreference.addEventListener('change', () => { if (settings.theme === 'system') applyTheme(); });
+window.addEventListener('storage', event => {
+  if (event.key !== 'gs.settings') return;
+  const updated = store.load();
+  if (!['system', 'light', 'dark'].includes(updated.theme)) updated.theme = 'system';
+  Object.assign(settings, updated);
+  applyTheme();
+});
 
 // ---------------------------------------------------------------- core objects
 const scene = new Scene(), history = new History();
